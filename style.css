@@ -560,3 +560,31 @@ dialog::backdrop{background:rgba(31,32,64,.6);backdrop-filter:blur(3px)}
   .about__more{grid-template-columns:1fr 1fr;gap:10px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+
+/* ---------- 14.12: weights, documents, subscription, reminder fields ---------- */
+.seg--w{border:0;margin:0;padding:0}
+.seg--w legend{font-size:15px;margin-bottom:8px}
+.seg__row{display:flex;flex-wrap:wrap;gap:8px}
+.seg__row small{display:block;font-size:12.5px;opacity:.8;font-weight:400}
+.seg__row span{text-align:center;line-height:1.25}
+.about__more{grid-template-columns:minmax(0,300px)!important}
+.docs{background:var(--petal)}
+.docs__grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:22px}
+.docs__grid button{all:unset;cursor:zoom-in;display:block;background:#fff;border-radius:18px;padding:10px;box-shadow:var(--shadow-s);border:1px solid #f3d9df;transition:transform .2s}
+.docs__grid button:hover{transform:translateY(-3px)}
+.docs__grid button:focus-visible{outline:3px solid var(--straw);outline-offset:3px}
+.docs__grid img{width:100%;aspect-ratio:4/3;object-fit:contain;background:var(--cream);border-radius:12px}
+.docs__grid span{display:block;font-size:14.5px;color:var(--ink-2);padding:10px 6px 4px;line-height:1.45}
+.subs{background:var(--cream);padding-top:20px}
+.subs__in{display:grid;grid-template-columns:1.1fr .9fr;gap:36px;align-items:center;background:linear-gradient(135deg,#fff 0%,var(--blush) 100%);border-radius:30px;padding:40px;border:1px solid #f3d4db;box-shadow:var(--shadow-s)}
+.subs__in h2{font-size:clamp(26px,3.4vw,38px)}
+.subs__in p{color:var(--ink-2);margin:0}
+.subs__btns{display:flex;flex-direction:column;gap:10px}
+.subs__btns .btn{justify-content:center;text-align:center}
+.form__ok p{margin:0 0 8px}
+.form__ok #sentBot p{font-weight:400}
+.form__ok .btn{margin-top:4px}
+.order input[type=date],.order input[type=time]{min-height:48px}
+@media (max-width:860px){
+  .subs__in{grid-template-columns:1fr;padding:24px;gap:20px}
+}

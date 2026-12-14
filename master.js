@@ -1,8 +1,10 @@
 const url = 'https://script.google.com/macros/s/AKfycbxnFnHBSKklxsscrqWAahKGwBpTDTxOxzAihwzFoDfzHCqZb0r_AFOCXp5h16EAFWtH/exec';
-const sections = {cat:'Каталог десертов',fmt:'Начинки и цены за кг',rates:'Цены калькулятора',gallery:'Галерея работ',texts:'Тексты страницы',photos:'Фотографии страницы',links:'Контактные ссылки'};
+const sections = {cat:'Каталог десертов',tiers:'Цены тортов по весу',fmt:'Начинки',rates:'Бенто, декор и доставка',docs:'Документы и сертификаты',gallery:'Галерея работ',texts:'Тексты страницы',photos:'Фотографии страницы',links:'Контактные ссылки'};
 const fields = {
  cat:[['n','Название'],['tag','Подпись на фото'],['p','Цена в карточке'],['d','Описание','long'],['details','Подробности, по одной на строку','long'],['img','Фото десерта','image']],
- fmt:[['n','Название'],['d','Состав','long'],['k','Цена за кг, ₽','number']],
+ fmt:[['n','Название'],['d','Состав','long']],
+ tiers:[['n','Подпись, например 2 кг'],['w','Вес в кг, например 2.5','decimal'],['p','Цена, ₽','number']],
+ docs:[['n','Подпись к документу','long'],['img','Фото документа','image']],
  gallery:[['n','Подпись к фото'],['f','Категории через пробел: yub, kid, berry, ins'],['img','Фото работы','image']]
 };
 const dialog = document.createElement('dialog');
@@ -56,6 +58,7 @@ function dbWrite(value) {
 async function enter() {
   const draft=await dbWrite();
   state=draft?.state || structuredClone(window.SITE_DATA);
+  for(const k of ['tiers','docs']) if(!state[k]) state[k]=structuredClone(window.SITE_DATA[k]||[]);
   files=draft?.files || {};
   dirty=Boolean(draft);
   menu();
@@ -172,11 +175,11 @@ function edit(key,index,filter){
       input.value=String(row[name]??Object.keys(type)[0]);
     }else{
       input=el(type==='long'?'textarea':'input');
-      if(type==='number'){input.type='number';input.min='0';input.step='1'}
+      if(type==='number'||type==='decimal'){input.type='number';input.min='0';input.step=type==='decimal'?'0.1':'1';if(type==='decimal')input.inputMode='decimal'}
       input.value=row[name]??(type==='number'?0:'');
       input.required=['n','group','value','p'].includes(name);
     }
-    const read=()=>{row[name]=type==='number'||name==='tier'?Number(input.value):input.value};
+    const read=()=>{row[name]=type==='number'||type==='decimal'||name==='tier'?Number(String(input.value).replace(',','.')):input.value};
     input.oninput=read;input.onchange=read;read();l.append(input);form.append(l);
   }
   const msg=el('p','',{role:'status'});const submit=el('button','Сохранить в черновик',{type:'submit',class:'primary'});
@@ -197,7 +200,7 @@ function edit(key,index,filter){
     else next[key][index]=row;
     try{await record(next)}catch{msg.textContent='Не удалось сохранить черновик на устройстве.'}
   };
-  if(!fixed && index>=0 && !(key==='fmt' && state.fmt.length===1))form.append(button('Удалить',async()=>{
+  if(!fixed && index>=0 && !((key==='fmt'||key==='tiers') && state[key].length===1))form.append(button('Удалить',async()=>{
     if(!confirm('Удалить эту запись из черновика?'))return;
     const next=structuredClone(state);next[key].splice(index,1);await record(next);
   }));

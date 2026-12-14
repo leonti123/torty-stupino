@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Напоминание клиенту по SMS</title>
+<style>
+  body{margin:0;font:400 17px/1.5 system-ui,sans-serif;background:#fffbfa;color:#2a2b4d;padding:24px 18px}
+  main{max-width:520px;margin:0 auto}
+  h1{font-size:22px;margin:0 0 6px}
+  .to{font-size:20px;font-weight:700;margin:0 0 14px}
+  pre{white-space:pre-wrap;font:inherit;background:#fff;border:1px solid #ecc9d1;border-radius:14px;padding:14px;margin:0 0 16px}
+  a,button{display:block;width:100%;box-sizing:border-box;text-align:center;padding:15px;border-radius:999px;font:600 17px system-ui,sans-serif;margin-bottom:10px;cursor:pointer;text-decoration:none}
+  a{background:#8e1b3c;color:#fff;border:0}
+  button{background:transparent;color:#8e1b3c;border:1.5px solid #8e1b3c}
+  p.n{color:#55577a;font-size:14px}
+</style>
+</head>
+<body>
+<main>
+  <h1>SMS-напоминание клиенту</h1>
+  <p class="to" id="to"></p>
+  <pre id="b"></pre>
+  <a id="sms" href="#">Открыть SMS с этим текстом</a>
+  <button id="copy" type="button">Скопировать текст</button>
+  <p class="n">Если телефон не подставил текст, нажмите «Скопировать текст» и вставьте его в сообщение.</p>
+</main>
+<script>
+  const q = new URLSearchParams(location.hash.slice(1));
+  const to = (q.get("to") || "").replace(/[^\d+]/g, ""), body = q.get("b") || "";
+  document.getElementById("to").textContent = to || "номер не указан";
+  document.getElementById("b").textContent = body;
+  const sep = /iPhone|iPad|iPod/.test(navigator.userAgent) ? "&" : "?";
+  document.getElementById("sms").href = "sms:" + to + sep + "body=" + encodeURIComponent(body);
+  document.getElementById("copy").onclick = async e => {
+    try { await navigator.clipboard.writeText(body); e.target.textContent = "Скопировано"; }
+    catch { const r = document.createRange(); r.selectNodeContents(document.getElementById("b")); getSelection().removeAllRanges(); getSelection().addRange(r); }
+  };
+</script>
+</body>
+</html>

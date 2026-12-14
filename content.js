@@ -8,7 +8,7 @@ for (const [index, region] of [...regions].entries()) {
   const walker = document.createTreeWalker(region, NodeFilter.SHOW_TEXT);
   let node, i = 0;
   while ((node = walker.nextNode())) {
-    if (!node.textContent.trim() || node.parentElement.closest('svg,script,option,#master-open,[data-c],#ins,#wVal,#plateW,#sum,#checkList,.tg:has([value=pic]) small,.tg:has([value=balls]) small,.tg:has([value=topper]) small')) continue;
+    if (!node.textContent.trim() || node.parentElement.closest('svg,script,option,#master-open,[data-c],#ins,#wVal,#plateW,#sum,#checkList,.tg:has([value=pic]) small,#wRow,.tg:has([value=balls]) small,.tg:has([value=topper]) small')) continue;
     const key = prefix + '-' + i++;
     if (Object.hasOwn(data.texts,key)) node.textContent = data.texts[key];
     staticFields.texts.push({key,title,value:node.textContent});
@@ -26,5 +26,5 @@ for (const [index, region] of [...regions].entries()) {
   }
 }
 
-const rateLabels = {bento:'Бенто, ₽',pic:'Сахарная картинка, ₽',balls:'Шоколадные шары, ₽',topMin:'Топпер от, ₽',topMax:'Топпер до, ₽',delivery:'Доставка, ₽'};
+const rateLabels = {bento:'Бенто 650 г, ₽',balls:'Шоколадные шары, ₽',topMin:'Топпер от, ₽',topMax:'Топпер до, ₽',delivery:'Доставка, ₽'};
 staticFields.rates=Object.entries(rateLabels).map(([key,label])=>({key,label,title:'Калькулятор',value:data.rates[key]}));

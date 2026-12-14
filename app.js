@@ -50,7 +50,7 @@ $$("[data-order]").forEach(b => b.addEventListener("click", () => orderThis(b.da
 /* ---------- fillings ---------- */
 const FIL = SITE_DATA.fmt;
 $("#fillList").innerHTML = FIL.map(f => `<li class="fl-i"><div class="layers" aria-hidden="true">${(f.c || ["#f4dfb4","#fffaf6","#d64262"]).map(c => `<i style="background:${c}"></i>`).join("")}</div><b>${esc(f.n)}</b><span>${esc(f.d)}</span></li>`).join("");
-$("#fill").innerHTML = FIL.map((f, i) => `<option value="${i}">${esc(f.n)}, ${rub(f.k)}/кг</option>`).join("");
+$("#fill").innerHTML = FIL.map((f, i) => `<option value="${i}">${esc(f.n)}</option>`).join("");
 $("#formFill").insertAdjacentHTML("beforeend", FIL.map(f => `<option>${esc(f.n)}</option>`).join(""));
 
 /* ---------- calculator ---------- */
@@ -66,12 +66,17 @@ const ring = (el, n, r, cls) => {
 };
 ring($("#crown"), 22, 39, i => i % 2 ? "b" : "s");
 const rates = SITE_DATA.rates;
-for (const [key,label] of Object.entries({pic:rub(rates.pic),balls:'10 шт, '+rub(rates.balls),topper:'акрил, '+rates.topMin+'–'+rub(rates.topMax)})) {
+const TIERS = (SITE_DATA.tiers || []).slice().sort((a, b) => a.w - b.w);
+$("#wRow").innerHTML = TIERS.map((t, i) => `<label><input type="radio" name="w" value="${i}"${t.w === 2 ? " checked" : ""}><span>${esc(t.n)}<small>${rub(t.p)}</small></span></label>`).join("") +
+  `<label><input type="radio" name="w" value="big"><span>Больше 3 кг<small>по договорённости</small></span></label>`;
+if (!cf.querySelector('[name="w"]:checked')) cf.querySelector('[name="w"]').checked = true;
+for (const [key,label] of Object.entries({pic:"входит в цену",balls:'10 шт, '+rub(rates.balls),topper:'акрил, '+rates.topMin+'–'+rub(rates.topMax)})) {
   cf.querySelector('input[value="'+key+'"]').closest('label').querySelector('small').textContent=label;
 }
 let state = {};
 function calc() {
-  const fmt = cf.fmt.value, w = +$("#w").value, f = FIL[+$("#fill").value], dec = new Set($$('[name="dec"]:checked').map(x => x.value));
+  const wv = cf.querySelector('[name="w"]:checked').value, big = wv === "big", tier = big ? null : TIERS[+wv];
+  const fmt = cf.fmt.value, w = big ? 4 : tier.w, f = FIL[+$("#fill").value], dec = new Set($$('[name="dec"]:checked').map(x => x.value));
   const del = +cf.get.value ? rates.delivery : 0, ins = $("#insIn").value.trim();
   const bento = fmt === "bento", plain = fmt === "plain";
   $("#wBox").classList.toggle("is-dis", bento);
@@ -80,16 +85,17 @@ function calc() {
   const on = k => !plain && (!bento || k === "pic") && dec.has(k);
   const lines = []; let min = 0, max = 0;
   if (bento) { lines.push([`Бенто 650 г, ${f.n.toLowerCase()}`, rub(rates.bento)]); min = max = rates.bento; }
-  else { const b = Math.round(w * f.k / 50) * 50; lines.push([`${f.n}, ${String(w).replace(".", ",")} кг × ${rub(f.k)}`, rub(b)]); min = max = b; }
+  else if (big) lines.push([`Торт больше 3 кг, ${f.n.toLowerCase()}`, "по договорённости"]);
+  else { lines.push([`Торт ${tier.n}, ${f.n.toLowerCase()}`, rub(tier.p)]); min = max = tier.p; }
   if (!plain && ins) lines.push([`Надпись «${ins.length > 18 ? ins.slice(0, 18) + "…" : ins}»`, "входит"]);
   if (on("crown")) lines.push(["Ягодная корона", "по сезону"]);
-  if (on("pic")) { if (bento) lines.push(["Сахарная картинка", "входит"]); else { lines.push(["Сахарная картинка", rub(rates.pic)]); min += rates.pic; max += rates.pic; } }
+  if (on("pic")) lines.push(["Сахарная картинка", "входит"]);
   if (on("balls")) { lines.push(["Шоколадные шары, 10 шт", rub(rates.balls)]); min += rates.balls; max += rates.balls; }
   if (on("topper")) { lines.push(["Топпер «С днём рождения»", rub(rates.topMin) + " – " + rub(rates.topMax)]); min += rates.topMin; max += rates.topMax; }
   if (plain) lines.push(["Ровное покрытие под ваш декор", "входит"]);
   lines.push([del ? "Доставка по Ступино" : "Самовывоз, район школы №5", del ? rub(del) : "0 ₽"]); min += del; max += del;
   $("#checkList").innerHTML = lines.map(([a, b]) => `<li><span>${esc(a)}</span><span>${esc(b)}</span></li>`).join("");
-  $("#sum").textContent = min === max ? rub(min) : `${rub(min).replace(" ₽", "")}–${rub(max)}`;
+  $("#sum").textContent = big && !bento ? "по договорённости" : min === max ? rub(min) : `${rub(min).replace(" ₽", "")}–${rub(max)}`;
   /* the cake on the plate */
   const d = bento ? 46 : 52 + (w - 1) * 6.5;
   cake.style.setProperty("--d", d + "%");
@@ -101,16 +107,17 @@ function calc() {
   $("#ins").textContent = ins; $("#ins").classList.toggle("off", plain || !ins);
   ring($("#balls"), 10, on("crown") ? 29 : 39);
   const g = Math.round(w * 1000 / 150);
-  $("#plateW").textContent = bento ? "650 г, на 1–3 человека" : `${String(w).replace(".", ",")} кг, примерно ${g} гостей`;
-  $("#wVal").textContent = `${String(w).replace(".", ",")} кг`;
-  state = {fmt, w, f: f.n, ins, lines, sum: $("#sum").textContent, bento, plain};
+  const wn = big ? "больше 3 кг" : tier.n;
+  $("#plateW").textContent = bento ? "650 г, на 1–3 человека" : big ? "от 3 кг, ярусы по желанию" : `${wn}, примерно ${g} гостей`;
+  $("#wVal").textContent = wn;
+  state = {fmt, w, wn: bento ? "650 г" : wn, f: f.n, ins, lines, sum: $("#sum").textContent, bento, plain};
 }
 cf.addEventListener("input", calc); cf.addEventListener("change", calc); calc();
 
 $("#calcSend").addEventListener("click", () => {
   const F = $("#form").elements;
   F.what.value = state.bento ? "Бенто-торт" : state.plain ? "Торт без декора" : "Торт";
-  F.filling.value = state.f;
+  F.filling.value = state.f; F.weight.value = state.wn;
   if (state.ins && !state.plain) F.text.value = state.ins;
   F.calc.value = state.lines.map(([a, b]) => `${a}: ${b}`).join("; ") + `; итого примерно ${state.sum}`;
   $("#calcLine").hidden = false;
@@ -142,25 +149,63 @@ const lb = $("#lb");
 gal.addEventListener("click", e => { const b = e.target.closest("[data-g]"); if (!b) return; $("#lbImg").src = b.dataset.g; $("#lbImg").alt = b.querySelector("img").alt; lb.showModal(); });
 lb.addEventListener("click", e => { if (e.target === lb || e.target.id === "lbImg") lb.close(); });
 
-/* ---------- lead form ---------- */
+/* ---------- documents ---------- */
+const DOCS = SITE_DATA.docs || [];
+$("#dokumenty").hidden = !DOCS.length;
+$("#docsGrid").innerHTML = DOCS.map(d => `<button type="button" data-g="${esc(d.img)}"><img src="${esc(d.img)}" alt="${esc(d.n)}" loading="lazy" width="640" height="480"><span>${esc(d.n)}</span></button>`).join("");
+$("#docsGrid").addEventListener("click", e => { const b = e.target.closest("[data-g]"); if (!b) return; $("#lbImg").src = b.dataset.g; $("#lbImg").alt = b.querySelector("img").alt; lb.showModal(); });
+
+/* ---------- MAX bot ---------- */
+const BOT = "se15284949_bot";
+const botLink = p => `https://max.ru/${BOT}?start=${p}`;
+$$("[data-bot]").forEach(a => a.href = botLink(a.dataset.bot));
+
+/* ---------- lead form: orders go to the MAX bot (Apps Script), old lead script as a fallback ---------- */
+const ORDER_URL = "https://script.google.com/macros/s/AKfycbxkQCZfeDnMsrLfEmbZDQIhj-C9VPyCXkQVbzq9CR_RfB2h1nZ8QNTcezzW62hmBhLjaA/exec";
 const LEAD_URL = "https://script.google.com/macros/s/AKfycby3_mdaCfx-Kv0MWD1RiwXnmTO47GtAS9zrH0WZsPcyeEGYHIRrXQjAU_EtMCfIypOW/exec";
 const form = $("#form"), sent = $("#sent"), failed = $("#failed"), sendBtn = form.querySelector('[type="submit"]');
+form.insertAdjacentHTML("beforeend", '<input type="hidden" name="weight">');
+const dateIn = form.elements.date, pad2 = n => String(n).padStart(2, "0");
+const ymd = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+dateIn.min = ymd(new Date());
+const syncGet = () => { const d = form.elements.get.value === "delivery"; $("#addrBox").hidden = !d; form.elements.address.required = d; };
+form.addEventListener("change", e => { if (e.target.name === "get") syncGet(); });
+syncGet();
 form.addEventListener("input", e => { if (e.target.setCustomValidity) e.target.setCustomValidity(""); sent.hidden = failed.hidden = true; });
+const post = (url, body) => fetch(url, {method: "POST", headers: {"Content-Type": "text/plain;charset=utf-8"}, body: JSON.stringify(body), signal: AbortSignal.timeout(25000)})
+  .then(r => r.ok ? r.json() : Promise.reject(new Error("http"))).then(j => j.ok === true ? j : Promise.reject(new Error(j.err || "lead")));
 form.addEventListener("submit", async e => {
   e.preventDefault(); if (sendBtn.disabled) return;
   const f = form.elements;
   if (f.name.value.trim().length < 2) f.name.setCustomValidity("Укажите имя.");
   if (!/^(?:[78]\d{10}|\d{10})$/.test(f.phone.value.replace(/\D/g, ""))) f.phone.setCustomValidity("Проверьте номер телефона.");
+  if (!f.date.value) f.date.setCustomValidity("Выберите дату.");
+  else if (f.date.value < dateIn.min) f.date.setCustomValidity("Дата уже прошла.");
+  if (f.get.value === "delivery" && f.address.value.trim().length < 5) f.address.setCustomValidity("Укажите адрес доставки.");
   if (!f.agree.checked) f.agree.setCustomValidity("Отметьте согласие, чтобы отправить заявку.");
   if (!form.reportValidity()) return;
   const comment = f.comment.value.trim().replace(/\s*\n\s*/g, "; ");
-  const details = ["Макет torty-stupino", "что: " + f.what.value, f.when.value.trim() && "когда: " + f.when.value.trim(), f.filling.value && "начинка: " + f.filling.value, f.text.value.trim() && "надпись: " + f.text.value.trim(), f.calc.value && "расчёт: " + f.calc.value, "связь: " + f.contact.value, comment].filter(Boolean).join(", ");
-  const payload = {site: location.hostname, name: f.name.value.trim(), phone: f.phone.value.trim(), details, comment, website: f.website.value};
+  const order = {a: "order", name: f.name.value.trim(), phone: f.phone.value.trim(), what: f.what.value, weight: f.weight.value, filling: f.filling.value,
+    text: f.text.value.trim(), date: f.date.value, time: f.time.value, get: f.get.value, address: f.address.value.trim(), remind: f.remind.value,
+    contact: f.contact.value, comment, calc: f.calc.value, website: f.website.value};
   sendBtn.disabled = true; sendBtn.textContent = "Отправляем…"; sent.hidden = failed.hidden = true;
   try {
-    const r = await fetch(LEAD_URL, {method: "POST", headers: {"Content-Type": "text/plain;charset=utf-8"}, body: JSON.stringify(payload), signal: AbortSignal.timeout(20000)});
-    if (!r.ok || (await r.json()).ok !== true) throw new Error("lead");
-    form.reset(); $("#calcLine").hidden = true; sent.hidden = false;
+    let res = null;
+    if (ORDER_URL) { try { res = await post(ORDER_URL, order); } catch (err) { if (err.message === "bad_contact") throw err; } }
+    if (!res || res.fwd) {
+      const when = [f.date.value.split("-").reverse().join("."), f.time.value].filter(Boolean).join(" ");
+      const details = ["Сайт torty-stupino", "что: " + f.what.value, f.weight.value && "вес: " + f.weight.value, "когда: " + when, f.filling.value && "начинка: " + f.filling.value,
+        f.text.value.trim() && "надпись: " + f.text.value.trim(), (f.get.value === "delivery" ? "доставка: " + f.address.value.trim() : "самовывоз"),
+        "напоминание: " + f.remind.value, f.calc.value && "расчёт: " + f.calc.value, "связь: " + f.contact.value, comment].filter(Boolean).join(", ");
+      const lead = post(LEAD_URL, {site: location.hostname, name: order.name, phone: order.phone, details: (res ? "№" + res.id + ", " : "") + details, comment, website: order.website});
+      if (res) lead.catch(() => {}); else res = await lead;
+    }
+    const remindMax = f.remind.value === "MAX";
+    form.reset(); syncGet(); $("#calcLine").hidden = true;
+    $("#sentNo").textContent = res.id ? "№" + res.id : "";
+    $("#sentBot").hidden = !(remindMax && res.link);
+    if (res.link) $("#sentBotA").href = res.link;
+    sent.hidden = false;
   } catch { failed.hidden = false; }
   finally { sendBtn.textContent = "Отправить заявку"; sendBtn.disabled = false; }
 });
