@@ -212,7 +212,7 @@ p{margin:0 0 1em}
 .chips span{font-size:13px;line-height:1.3;color:var(--ink-2)}
 .hero__pics{position:relative;min-height:600px}
 .hero__main{position:absolute;right:30px;top:0;width:78%;margin:0;filter:drop-shadow(0 30px 40px rgba(110,18,48,.3))}
-.hero__main img{aspect-ratio:900/1008;object-fit:cover;width:100%}
+.hero__main img{aspect-ratio:720/760;object-fit:cover;width:100%}
 .hero__card{position:absolute;margin:0;background:#fff;padding:10px 10px 6px;border-radius:6px;box-shadow:var(--shadow)}
 .hero__card img{border-radius:3px;object-fit:cover}
 .hero__card figcaption{font-size:19px;text-align:center;color:var(--berry);padding:4px 0 2px}
@@ -321,6 +321,7 @@ p{margin:0 0 1em}
 .ticks{display:flex;justify-content:space-between;font-size:12.5px;color:#c9c9e3}
 .dec{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .dec legend{grid-column:1/-1}
+.dec__note{grid-column:1/-1;margin:0 0 2px;color:#c9c9e3;font-size:13px}
 .tg{position:relative;cursor:pointer}
 .tg span{display:block;height:100%;padding:10px 12px 10px 38px;border-radius:14px;border:1.5px solid rgba(255,255,255,.25);font-size:14.5px;line-height:1.25;position:relative}
 .tg span::before{content:"";position:absolute;left:12px;top:12px;width:16px;height:16px;border-radius:5px;border:2px solid rgba(255,255,255,.6)}

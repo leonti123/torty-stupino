@@ -26,5 +26,5 @@ for (const [index, region] of [...regions].entries()) {
   }
 }
 
-const rateLabels = {bento:'Бенто 650 г, ₽',balls:'Шоколадные шары, ₽',topMin:'Топпер от, ₽',topMax:'Топпер до, ₽',delivery:'Доставка, ₽'};
+const rateLabels = {bento:'Бенто 650 г, ₽',delivery:'Доставка, ₽'};
 staticFields.rates=Object.entries(rateLabels).map(([key,label])=>({key,label,title:'Калькулятор',value:data.rates[key]}));

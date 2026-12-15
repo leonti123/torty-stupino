@@ -35,11 +35,11 @@ $("#catGrid").addEventListener("click", e => {
 $$("dialog .dlg__x").forEach(b => b.addEventListener("click", () => b.closest("dialog").close()));
 dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
 
-const WHAT = {bento: "Бенто-торт", roll: "Меренговый рулет", cup: "Капкейки", dome: "Мини-купола набором"};
+const WHAT = {bento: "Бенто-торт", roll: "Меренговый рулет", vert: "Вертикальный торт"};
 function orderThis(name) {
   const sel = $("#form").elements.what;
   const opt = [...sel.options].find(o => o.text === (WHAT[name] || name));
-  sel.value = opt ? opt.text : "Торт";
+  sel.value = opt ? opt.text : "Торт"; sel.dispatchEvent(new Event("change", {bubbles: true}));
   if (!opt) { const c = $("#form").elements.comment; if (!c.value.includes(name)) c.value = (name + ". " + c.value).trim(); }
   $("#zakaz").scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
   setTimeout(() => $("#form").elements.name.focus({preventScroll: true}), 600);
@@ -70,9 +70,6 @@ const TIERS = (SITE_DATA.tiers || []).slice().sort((a, b) => a.w - b.w);
 $("#wRow").innerHTML = TIERS.map((t, i) => `<label><input type="radio" name="w" value="${i}"${t.w === 2 ? " checked" : ""}><span>${esc(t.n)}<small>${rub(t.p)}</small></span></label>`).join("") +
   `<label><input type="radio" name="w" value="big"><span>Больше 3 кг<small>по договорённости</small></span></label>`;
 if (!cf.querySelector('[name="w"]:checked')) cf.querySelector('[name="w"]').checked = true;
-for (const [key,label] of Object.entries({pic:"входит в цену",balls:'10 шт, '+rub(rates.balls),topper:'акрил, '+rates.topMin+'–'+rub(rates.topMax)})) {
-  cf.querySelector('input[value="'+key+'"]').closest('label').querySelector('small').textContent=label;
-}
 let state = {};
 function calc() {
   const wv = cf.querySelector('[name="w"]:checked').value, big = wv === "big", tier = big ? null : TIERS[+wv];
@@ -87,11 +84,9 @@ function calc() {
   if (bento) { lines.push([`Бенто 650 г, ${f.n.toLowerCase()}`, rub(rates.bento)]); min = max = rates.bento; }
   else if (big) lines.push([`Торт больше 3 кг, ${f.n.toLowerCase()}`, "по договорённости"]);
   else { lines.push([`Торт ${tier.n}, ${f.n.toLowerCase()}`, rub(tier.p)]); min = max = tier.p; }
-  if (!plain && ins) lines.push([`Надпись «${ins.length > 18 ? ins.slice(0, 18) + "…" : ins}»`, "входит"]);
-  if (on("crown")) lines.push(["Ягодная корона", "по сезону"]);
-  if (on("pic")) lines.push(["Сахарная картинка", "входит"]);
-  if (on("balls")) { lines.push(["Шоколадные шары, 10 шт", rub(rates.balls)]); min += rates.balls; max += rates.balls; }
-  if (on("topper")) { lines.push(["Топпер «С днём рождения»", rub(rates.topMin) + " – " + rub(rates.topMax)]); min += rates.topMin; max += rates.topMax; }
+  if (!plain && ins) lines.push([`Надпись «${ins.length > 18 ? ins.slice(0, 18) + "…" : ins}»`, "ваш текст"]);
+  const decNames = $$('[name="dec"]:checked').filter(x => on(x.value)).map(x => x.closest("label").textContent.trim().toLowerCase());
+  if (decNames.length) lines.push(["Декор: " + decNames.join(", "), "при обсуждении"]);
   if (plain) lines.push(["Ровное покрытие под ваш декор", "входит"]);
   lines.push([del ? "Доставка по Ступино" : "Самовывоз, район школы №5", del ? rub(del) : "0 ₽"]); min += del; max += del;
   $("#checkList").innerHTML = lines.map(([a, b]) => `<li><span>${esc(a)}</span><span>${esc(b)}</span></li>`).join("");
@@ -100,12 +95,12 @@ function calc() {
   const d = bento ? 46 : 52 + (w - 1) * 6.5;
   cake.style.setProperty("--d", d + "%");
   cake.classList.toggle("is-plain", plain); cake.classList.toggle("is-bento", bento);
-  $("#crown").classList.toggle("off", !on("crown"));
+  $("#crown").classList.toggle("off", !on("berries"));
   $("#pic").classList.toggle("off", !on("pic")); cake.classList.toggle("has-pic", on("pic"));
   $("#balls").classList.toggle("off", !on("balls"));
-  $("#topper").classList.toggle("off", !on("topper"));
+  $("#topper").classList.toggle("off", !on("topper") && !on("name"));
   $("#ins").textContent = ins; $("#ins").classList.toggle("off", plain || !ins);
-  ring($("#balls"), 10, on("crown") ? 29 : 39);
+  ring($("#balls"), 10, on("berries") ? 29 : 39);
   const g = Math.round(w * 1000 / 150);
   const wn = big ? "больше 3 кг" : tier.n;
   $("#plateW").textContent = bento ? "650 г, на 1–3 человека" : big ? "от 3 кг, ярусы по желанию" : `${wn}, примерно ${g} гостей`;
@@ -116,7 +111,7 @@ cf.addEventListener("input", calc); cf.addEventListener("change", calc); calc();
 
 $("#calcSend").addEventListener("click", () => {
   const F = $("#form").elements;
-  F.what.value = state.bento ? "Бенто-торт" : state.plain ? "Торт без декора" : "Торт";
+  F.what.value = state.bento ? "Бенто-торт" : state.plain ? "Торт без декора" : "Торт"; syncWhat();
   F.filling.value = state.f; F.weight.value = state.wn;
   if (state.ins && !state.plain) F.text.value = state.ins;
   F.calc.value = state.lines.map(([a, b]) => `${a}: ${b}`).join("; ") + `; итого примерно ${state.sum}`;
@@ -169,9 +164,12 @@ const dateIn = form.elements.date, pad2 = n => String(n).padStart(2, "0");
 const ymd = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 dateIn.min = ymd(new Date());
 const syncGet = () => { const d = form.elements.get.value === "delivery"; $("#addrBox").hidden = !d; form.elements.address.required = d; };
-form.addEventListener("change", e => { if (e.target.name === "get") syncGet(); });
-syncGet();
-form.addEventListener("input", e => { if (e.target.setCustomValidity) e.target.setCustomValidity(""); sent.hidden = failed.hidden = true; });
+/* fillings only for cakes: a meringue roll has its own berries inside */
+const NO_FILL = ["Меренговый рулет"];
+const syncWhat = () => { const off = NO_FILL.includes(form.elements.what.value); $("#fillBox").hidden = off; if (off) form.elements.filling.value = ""; };
+form.addEventListener("change", e => { if (e.target.name === "get") syncGet(); if (e.target.name === "what") syncWhat(); });
+syncGet(); syncWhat();
+form.addEventListener("input", e => { if (e.target.setCustomValidity) e.target.setCustomValidity(""); sent.hidden = failed.hidden = true; $("#invalid").hidden = true; });
 const post = (url, body) => fetch(url, {method: "POST", headers: {"Content-Type": "text/plain;charset=utf-8"}, body: JSON.stringify(body), signal: AbortSignal.timeout(25000)})
   .then(r => r.ok ? r.json() : Promise.reject(new Error("http"))).then(j => j.ok === true ? j : Promise.reject(new Error(j.err || "lead")));
 form.addEventListener("submit", async e => {
@@ -183,7 +181,16 @@ form.addEventListener("submit", async e => {
   else if (f.date.value < dateIn.min) f.date.setCustomValidity("Дата уже прошла.");
   if (f.get.value === "delivery" && f.address.value.trim().length < 5) f.address.setCustomValidity("Укажите адрес доставки.");
   if (!f.agree.checked) f.agree.setCustomValidity("Отметьте согласие, чтобы отправить заявку.");
-  if (!form.reportValidity()) return;
+  const bad = [...form.elements].filter(el => el.willValidate && !el.checkValidity());
+  if (bad.length) {
+    const LBL = {name: "имя", phone: "телефон", date: "дата", address: "адрес доставки", agree: "галочка согласия"};
+    const names = bad.map(el => LBL[el.name] || el.name).filter((v, i, a) => a.indexOf(v) === i);
+    $("#invalid").textContent = "Заявка ещё не отправлена. Заполните: " + names.join(", ") + ".";
+    $("#invalid").hidden = false;
+    bad[0].scrollIntoView({block: "center"}); bad[0].focus({preventScroll: true}); form.reportValidity();
+    return;
+  }
+  $("#invalid").hidden = true;
   const comment = f.comment.value.trim().replace(/\s*\n\s*/g, "; ");
   const order = {a: "order", name: f.name.value.trim(), phone: f.phone.value.trim(), what: f.what.value, weight: f.weight.value, filling: f.filling.value,
     text: f.text.value.trim(), date: f.date.value, time: f.time.value, get: f.get.value, address: f.address.value.trim(), remind: f.remind.value,

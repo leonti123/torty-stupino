@@ -10,7 +10,7 @@
 <link rel="preload" href="fonts/yeseva-one-400-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/golos-text-400-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/bad-script-400-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 29C8 22 5 16 6 11c1-4 5-6 10-6s9 2 10 6c1 5-2 11-10 18z' fill='%23e23b4a'/%3E%3Cpath d='M11 5c2 2 8 2 10 0' stroke='%234f7b4e' stroke-width='3' fill='none'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="master.css">
 </head>
@@ -23,7 +23,6 @@
   </defs>
 </svg>
 
-<div class="mock" role="note">Это макет сайта для группы «Торты и десерты на заказ! г. Ступино.». Фото, цены и тексты взяты из группы ВКонтакте. Цены в расчёте примерные.</div>
 
 <header class="top" id="top">
   <div class="wrap top__in">
@@ -52,21 +51,21 @@
   <div class="wrap hero__in">
     <div class="hero__text">
       <p class="hand hero__sign">Вкусно, качественно и с любовью</p>
-      <h1>Торты на заказ в Ступино с живыми ягодами и вашей надписью</h1>
-      <p class="hero__lead">Я Наталья, домашний кондитер 5 разряда. Пеку под заказ торты от 1 кг, бенто 650 г и меренговые рулеты. Крем-чиз на сливках, ровный срез, никаких порошков и заменителей.</p>
+      <h1>Домашние торты и десерты на заказ в Ступино</h1>
+      <p class="hero__lead">Я, Борисова Наталья, дипломированный кондитер 5 разряда из Ступино, делаю торты и десерты, от которых обычный день становится праздником. Пеку торты от 1 кг, бенто МАХ 650 гр, меренговые рулеты. Всё — только из натуральных продуктов, без смесей «из пакета».</p>
       <div class="hero__btns">
         <a class="btn btn--berry btn--lg" href="#raschet">Рассчитать свой торт</a>
         <a class="btn btn--ghost btn--lg" href="https://vk.me/natastupino" target="_blank" rel="noopener">Написать во ВКонтакте</a>
       </div>
       <ul class="chips">
         <li><b>5,0</b><span>6 отзывов ВКонтакте</span></li>
-        <li><b>2 000 ₽</b><span>бенто 650 г с надписью</span></li>
-        <li><b>5 разряд</b><span>и курс муссовых тортов</span></li>
+        <li><b>2 600 ₽</b><span>бенто 650 г с надписью</span></li>
+        <li><b>5 разряд</b><span>диплом и 7 сертификатов</span></li>
         <li><b>350 ₽</b><span>доставка по Ступино</span></li>
       </ul>
     </div>
     <div class="hero__pics">
-      <figure class="hero__main win"><img src="img/hero-yagody.jpg" alt="Торт к 60-летию с короной из клубники и голубики" width="900" height="1008" fetchpriority="high"></figure>
+      <figure class="hero__main win"><img src="img/hero-nata.jpg" alt="Кондитер Наталья Борисова с ягодным тортом" width="720" height="760" fetchpriority="high"></figure>
       <figure class="hero__card hero__card--roll"><img src="img/hero-rulet.jpg" alt="Меренговый рулет с ягодами в коробке" width="760" height="871"><figcaption class="hand">меренговый рулет, 3 500 ₽</figcaption></figure>
       <figure class="hero__card hero__card--ins"><img src="img/hero-nadpis.jpg" alt="Торт с рисунком и надписью ко дню рождения" width="600" height="640"><figcaption class="hand">надпись любая</figcaption></figure>
     </div>
@@ -111,8 +110,8 @@
     </div>
     <div class="perk">
       <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 6v28M8 13l24 14M32 13L8 27" stroke="currentColor" stroke-width="2"/><path d="M17 8l3 3 3-3M17 32l3-3 3 3" fill="none" stroke="currentColor" stroke-width="2"/></svg>
-      <h3>Холод в дороге</h3>
-      <p>В доставку кладу холодовый аккумулятор, рулет не потечёт.</p>
+      <h3>Термосумка летом</h3>
+      <p>В жару везу торт в термосумке, чтобы крем доехал красивым.</p>
     </div>
   </div>
 </section>
@@ -143,7 +142,7 @@
   <div class="wrap">
     <div class="head head--light">
       <h2 id="calc-h">Соберите торт и узнайте примерную цену</h2>
-      <p>Выберите формат, вес, начинку и декор. Торт на тарелке меняется вместе с выбором, а справа считается чек.</p>
+      <p>Выберите формат, вес, начинку и декор. Торт на тарелке меняется вместе с выбором, а справа видно цену торта по весу.</p>
     </div>
     <div class="calc__in">
       <div class="plate" aria-hidden="true">
@@ -152,7 +151,7 @@
             <div class="cake__crown" id="crown"></div>
             <div class="cake__balls" id="balls"></div>
             <div class="cake__pic" id="pic"></div>
-            <p class="cake__ins hand" id="ins">С днём рождения!</p>
+            <p class="cake__ins hand" id="ins"></p>
             <div class="cake__topper hand" id="topper">С Днём<br>рождения</div>
           </div>
         </div>
@@ -179,15 +178,20 @@
 
         <fieldset class="dec" id="decBox">
           <legend>Декор</legend>
-          <label class="tg"><input type="checkbox" name="dec" value="crown" checked><span>Ягодная корона<small>клубника и голубика, по сезону</small></span></label>
-          <label class="tg"><input type="checkbox" name="dec" value="pic" checked><span>Сахарная картинка<small>входит в цену</small></span></label>
-          <label class="tg"><input type="checkbox" name="dec" value="balls"><span>Шоколадные шары<small>10 шт, 550 ₽</small></span></label>
-          <label class="tg"><input type="checkbox" name="dec" value="topper"><span>Топпер «С днём рождения»<small>акрил, 250–500 ₽</small></span></label>
+          <p class="dec__note">Цена декора зависит от выбора, назову её, когда обсудим торт.</p>
+          <label class="tg"><input type="checkbox" name="dec" value="berries" checked><span>Свежие ягоды</span></label>
+          <label class="tg"><input type="checkbox" name="dec" value="pic" checked><span>Перенос фото на сахарную картинку</span></label>
+          <label class="tg"><input type="checkbox" name="dec" value="balls"><span>Шоколадные шары</span></label>
+          <label class="tg"><input type="checkbox" name="dec" value="topper"><span>Акриловый топпер</span></label>
+          <label class="tg"><input type="checkbox" name="dec" value="name"><span>Именной топпер</span></label>
+          <label class="tg"><input type="checkbox" name="dec" value="figs"><span>Шоколадные фигурки</span></label>
+          <label class="tg"><input type="checkbox" name="dec" value="candy"><span>Леденцы</span></label>
+          <label class="tg"><input type="checkbox" name="dec" value="candles"><span>Свечи</span></label>
         </fieldset>
 
         <div class="opt">
           <label for="insIn">Надпись на торте</label>
-          <input type="text" id="insIn" maxlength="34" value="С днём рождения!" autocomplete="off">
+          <input type="text" id="insIn" maxlength="34" value="" placeholder="напишите свой текст" autocomplete="off">
         </div>
 
         <fieldset class="seg seg--sm">
@@ -201,7 +205,7 @@
         <p class="check__t">Чек торта</p>
         <ul id="checkList"></ul>
         <p class="check__sum"><span>Примерно</span><b id="sum">5 300 ₽</b></p>
-        <p class="check__note">Цена торта уже с минимальным декором: сахарной картинкой. Ягоды считаю по сезону, точную сумму назову, когда обсудим декор.</p>
+        <p class="check__note">В чеке цена торта по весу. Декор считаю отдельно, цены на него меняются, точную сумму назову, когда обсудим торт.</p>
         <button class="btn btn--berry btn--wide" type="button" id="calcSend">Отправить расчёт Наталье</button>
       </aside>
     </div>
@@ -239,6 +243,8 @@
       <button type="button" data-f="yub">Юбилеи</button>
       <button type="button" data-f="kid">Детские</button>
       <button type="button" data-f="ins">С надписью</button>
+      <button type="button" data-f="vert">Вертикальные</button>
+      <button type="button" data-f="princess">Для принцесс</button>
       <button type="button" data-f="berry">Ягоды и рулеты</button>
     </div>
     <div class="gal" id="gal"></div>
@@ -253,7 +259,7 @@
     <div class="about__text">
       <h2 id="about-h">Наталья Борисова, кондитер 5 разряда</h2>
       <p>Пеку дома в Ступино и беру ограниченное число заказов, чтобы не было поточного производства. Каждый торт готовлю под конкретную дату и конкретных людей: юбилей папы, первый день рождения, коллегам на 8 марта.</p>
-      <p>Прошла марафон и аттестацию по муссовым тортам в Академии кондитерского искусства Натальи Ефимовой. Веду в MAX канал с рецептами «Выходные дома».</p>
+      <p>У меня диплом о переподготовке «Кондитер-декоратор 5 разряда» и сертификаты курсов: муссовые и свадебные торты в Академии Натальи Ефимовой, малазийская техника, кукис, клубника в шоколаде, заливной зефир. Веду в MAX канал с рецептами «Выходные дома».</p>
       <p class="hand about__sig">С любовью, ваша Наташа</p>
       <div class="about__more">
         <figure><img src="img/shkola.jpg" alt="Дети в воскресной школе с тортами ко Дню матери" width="720" height="825" loading="lazy"><figcaption>Торты к концерту ко Дню матери в воскресной школе</figcaption></figure>
@@ -332,7 +338,7 @@
       <h2 id="deliv-h">Самовывоз и доставка</h2>
       <dl>
         <div><dt>Самовывоз</dt><dd>Ступино, район школы №5. Точный адрес и время пришлю накануне в напоминании, в MAX или по SMS.</dd></div>
-        <div><dt>Доставка</dt><dd>По Ступино 350 ₽. Торт едет в коробке с холодовым аккумулятором.</dd></div>
+        <div><dt>Доставка</dt><dd>По Ступино 350 ₽. Летом торт едет в термосумке.</dd></div>
         <div><dt>Упаковка</dt><dd>Плотная коробка с окном и открытка. Бенто в фирменной коробочке.</dd></div>
         <div><dt>Срок</dt><dd>Лучше бронировать дату за несколько дней, на праздники заранее.</dd></div>
       </dl>
@@ -354,7 +360,7 @@
   <div class="wrap faq__in">
     <h2 id="faq-h">Частые вопросы</h2>
     <div class="faq__list">
-      <details><summary>Сколько стоит торт?</summary><p>Торт с минимальным декором (сахарная картинка): 1 кг 3 600 ₽, 2 кг 5 100 ₽, 2,5 кг 6 100 ₽, 3 кг 7 100 ₽. Бенто 650 г 2 600 ₽, меренговый рулет 1,3–1,4 кг 3 500 ₽. Торты больше 3 кг, свадебные и вертикальные считаю отдельно.</p></details>
+      <details><summary>Сколько стоит торт?</summary><p>Торты от 2 500 ₽ за кг, точная цена зависит от начинки, веса и декора. Бенто 650 г 2 600 ₽, меренговый рулет 1,3–1,4 кг 3 500 ₽. Торты больше 3 кг и свадебные считаю отдельно.</p></details>
       <details><summary>Сколько нужно торта на моё количество гостей?</summary><p>Считаю примерно 150 г на человека: торт 1 кг для небольшой компании на 6–7 человек, 2 кг на 13–14, 3 кг для большого застолья. Бенто 650 г рассчитан на 1–3 человек.</p></details>
       <details><summary>За сколько дней заказывать?</summary><p>Чем раньше, тем лучше: даты на праздники заканчиваются первыми. Перед 8 марта, Днём матери и Новым годом я объявляю стоп-заказ за пару дней.</p></details>
       <details><summary>Можно ли сделать торт по моей картинке?</summary><p>Да. Пришлите фото или опишите идею, сделаю декор по ней. Сахарную картинку печатаю с любым изображением.</p></details>
@@ -399,10 +405,10 @@
       <div class="form__row">
         <label>Что заказать
           <select name="what">
-            <option>Торт</option><option>Бенто-торт</option><option>Меренговый рулет</option><option>Капкейки</option><option>Мини-купола набором</option><option>Торт без декора</option><option>Пока не знаю, нужна консультация</option>
+            <option>Торт</option><option>Бенто-торт</option><option>Вертикальный торт</option><option>Меренговый рулет</option><option>Торт без декора</option><option>Пока не знаю, нужна консультация</option>
           </select>
         </label>
-        <label>Начинка<select name="filling" id="formFill"><option value="">Подскажите мне</option></select></label>
+        <label id="fillBox">Начинка<select name="filling" id="formFill"><option value="">Подскажите мне</option></select></label>
       </div>
       <div class="form__row">
         <label>Дата<input name="date" type="date" required></label>
@@ -438,6 +444,7 @@
           <a class="btn btn--berry" id="sentBotA" href="#" target="_blank" rel="noopener">Открыть бота в MAX</a>
         </div>
       </div>
+      <p class="form__err" id="invalid" hidden></p>
       <p class="form__err" id="failed" hidden>Заявка не отправилась. Напишите в <a href="https://vk.me/natastupino" target="_blank" rel="noopener">сообщения группы</a> или позвоните: <a href="tel:+79858163553">8 985 816-35-53</a>.</p>
     </form>
   </div>
@@ -475,8 +482,8 @@
 </dialog>
 
 <script>document.write('<script src="data.js?t=' + Math.floor(Date.now()/60000) + '"><\/script>')</script>
-<script src="content.js?v=4"></script>
-<script src="app.js?v=4"></script>
-<script type="module" src="master.js?v=4"></script>
+<script src="content.js?v=5"></script>
+<script src="app.js?v=5"></script>
+<script type="module" src="master.js?v=5"></script>
 </body>
 </html>
