@@ -166,11 +166,17 @@ dateIn.min = ymd(new Date());
 const syncGet = () => { const d = form.elements.get.value === "delivery"; $("#addrBox").hidden = !d; form.elements.address.required = d; };
 /* fillings only for cakes: a meringue roll has its own berries inside */
 const NO_FILL = ["Меренговый рулет"];
-const syncWhat = () => { const off = NO_FILL.includes(form.elements.what.value); $("#fillBox").hidden = off; if (off) form.elements.filling.value = ""; };
+/* a roll has no inscription either */
+const NO_TEXT = ["Меренговый рулет"];
+const syncWhat = () => { const w = form.elements.what.value, off = NO_FILL.includes(w), noText = NO_TEXT.includes(w);
+  $("#fillBox").hidden = off; if (off) form.elements.filling.value = "";
+  $("#textBox").hidden = noText; if (noText) form.elements.text.value = ""; };
 form.addEventListener("change", e => { if (e.target.name === "get") syncGet(); if (e.target.name === "what") syncWhat(); });
 syncGet(); syncWhat();
 form.addEventListener("input", e => { if (e.target.setCustomValidity) e.target.setCustomValidity(""); sent.hidden = failed.hidden = true; $("#invalid").hidden = true; });
-const post = (url, body) => fetch(url, {method: "POST", headers: {"Content-Type": "text/plain;charset=utf-8"}, body: JSON.stringify(body), signal: AbortSignal.timeout(25000)})
+/* old phones (Safari < 16, Chrome < 103) have no AbortSignal.timeout: build the timeout by hand */
+const timeoutSignal = ms => { try { if (typeof AbortController === "undefined") return undefined; const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal; } catch { return undefined; } };
+const post = (url, body) => fetch(url, {method: "POST", headers: {"Content-Type": "text/plain;charset=utf-8"}, body: JSON.stringify(body), signal: timeoutSignal(25000)})
   .then(r => r.ok ? r.json() : Promise.reject(new Error("http"))).then(j => j.ok === true ? j : Promise.reject(new Error(j.err || "lead")));
 form.addEventListener("submit", async e => {
   e.preventDefault(); if (sendBtn.disabled) return;
@@ -208,7 +214,7 @@ form.addEventListener("submit", async e => {
       if (res) lead.catch(() => {}); else res = await lead;
     }
     const remindMax = f.remind.value === "MAX";
-    form.reset(); syncGet(); $("#calcLine").hidden = true;
+    form.reset(); syncGet(); syncWhat(); $("#calcLine").hidden = true;
     $("#sentNo").textContent = res.id ? "№" + res.id : "";
     $("#sentBot").hidden = !(remindMax && res.link);
     if (res.link) $("#sentBotA").href = res.link;
