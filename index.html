@@ -10,7 +10,7 @@
 <link rel="preload" href="fonts/yeseva-one-400-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/golos-text-400-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/bad-script-400-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 29C8 22 5 16 6 11c1-4 5-6 10-6s9 2 10 6c1 5-2 11-10 18z' fill='%23e23b4a'/%3E%3Cpath d='M11 5c2 2 8 2 10 0' stroke='%234f7b4e' stroke-width='3' fill='none'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="master.css">
 </head>
@@ -179,8 +179,8 @@
         <fieldset class="dec" id="decBox">
           <legend>Декор</legend>
           <p class="dec__note">Цена декора зависит от выбора, назову её, когда обсудим торт.</p>
-          <label class="tg"><input type="checkbox" name="dec" value="berries" checked><span>Свежие ягоды</span></label>
-          <label class="tg"><input type="checkbox" name="dec" value="pic" checked><span>Перенос фото на сахарную картинку</span></label>
+          <label class="tg"><input type="checkbox" name="dec" value="berries"><span>Свежие ягоды</span></label>
+          <label class="tg"><input type="checkbox" name="dec" value="pic"><span>Перенос фото на сахарную картинку</span></label>
           <label class="tg"><input type="checkbox" name="dec" value="balls"><span>Шоколадные шары</span></label>
           <label class="tg"><input type="checkbox" name="dec" value="topper"><span>Акриловый топпер</span></label>
           <label class="tg"><input type="checkbox" name="dec" value="name"><span>Именной топпер</span></label>
@@ -255,7 +255,7 @@
 <!-- ABOUT -->
 <section class="sec about" id="obo-mne" aria-labelledby="about-h">
   <div class="wrap about__in">
-    <figure class="about__photo win"><img src="img/nata.jpg" alt="Кондитер Наталья Борисова с тортом" width="720" height="1083" loading="lazy"></figure>
+    <figure class="about__photo win"><img src="img/nata.jpg?v=2" alt="Кондитер Наталья Борисова с тортом" width="720" height="960" loading="lazy"></figure>
     <div class="about__text">
       <h2 id="about-h">Наталья Борисова, кондитер 5 разряда</h2>
       <p>Пеку дома в Ступино и беру ограниченное число заказов, чтобы не было поточного производства. Каждый торт готовлю под конкретную дату и конкретных людей: юбилей папы, первый день рождения, коллегам на 8 марта.</p>
@@ -482,7 +482,7 @@
 </dialog>
 
 <script>document.write('<script src="data.js?t=' + Math.floor(Date.now()/60000) + '"><\/script>')</script>
-<script src="content.js?v=6"></script>
+<script src="content.js?v=7"></script>
 <script src="app.js?v=7"></script>
 <script type="module" src="master.js?v=7"></script>
 </body>

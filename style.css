@@ -596,3 +596,17 @@ dialog::backdrop{background:rgba(31,32,64,.6);backdrop-filter:blur(3px)}
 @media (max-width:860px){
   .subs__in{grid-template-columns:1fr;padding:24px;gap:20px}
 }
+
+/* 16.12: вес «Больше 3 кг» распирал форму на телефоне. Поле не шире экрана, кнопки веса ровной сеткой */
+.opts fieldset,#wBox{min-width:0;max-width:100%}
+.seg__row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.seg__row label{min-width:0}
+.seg__row span{height:100%;box-sizing:border-box;padding:10px 6px;overflow-wrap:anywhere}
+@media (max-width:640px){.seg__row{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.calc__in>*{min-width:0}
+@media (max-width:900px){.calc__in{grid-template-columns:minmax(0,1fr)}}
+.check__sum{flex-wrap:wrap;gap:4px 10px}
+.check__sum b{overflow-wrap:anywhere}
+.check li span:first-child{min-width:0;overflow-wrap:anywhere}
+#wRow{width:100%}
+.about__photo img{object-position:50% 30%}

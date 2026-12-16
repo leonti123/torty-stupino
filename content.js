@@ -1,4 +1,10 @@
 /* Capture static content before the catalog and calculator render. */
+/* Без :has() и Object.hasOwn: на старых телефонах они роняли скрипт и списки мастера были пустыми. */
+function skipSmall(el){
+  const sm = el.closest('small'); if (!sm) return false;
+  const tg = sm.closest('.tg'); if (!tg) return false;
+  return !!tg.querySelector('[value=pic],[value=balls],[value=topper]');
+}
 const staticFields = {texts: [], photos: [], links: []};
 const data = window.SITE_DATA;
 const regions = document.querySelectorAll('header.top,main > section,footer.foot,.fab');
@@ -8,9 +14,9 @@ for (const [index, region] of [...regions].entries()) {
   const walker = document.createTreeWalker(region, NodeFilter.SHOW_TEXT);
   let node, i = 0;
   while ((node = walker.nextNode())) {
-    if (!node.textContent.trim() || node.parentElement.closest('svg,script,option,#master-open,[data-c],#ins,#wVal,#plateW,#sum,#checkList,.tg:has([value=pic]) small,#wRow,.tg:has([value=balls]) small,.tg:has([value=topper]) small')) continue;
+    if (!node.textContent.trim() || node.parentElement.closest('svg,script,option,#master-open,[data-c],#ins,#wVal,#plateW,#sum,#checkList,#wRow') || skipSmall(node.parentElement)) continue;
     const key = prefix + '-' + i++;
-    if (Object.hasOwn(data.texts,key)) node.textContent = data.texts[key];
+    if (Object.prototype.hasOwnProperty.call(data.texts,key)) node.textContent = data.texts[key];
     staticFields.texts.push({key,title,value:node.textContent});
   }
   for (const [j, img] of [...region.querySelectorAll('img[src]')].entries()) {
