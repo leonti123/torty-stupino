@@ -13,7 +13,7 @@ const tick = () => {
   const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
   $('[data-c="d"]').textContent = d; $('[data-c="h"]').textContent = h; $('[data-c="m"]').textContent = m;
 };
-tick(); setInterval(tick, 30000);
+if (Date.now() >= STOP) $(".stop").remove(); else { tick(); setInterval(tick, 30000); }
 
 /* ---------- catalog ---------- */
 const CAT = SITE_DATA.cat;
@@ -103,7 +103,7 @@ function calc() {
   ring($("#balls"), 10, on("berries") ? 29 : 39);
   const g = Math.round(w * 1000 / 150);
   const wn = big ? "больше 3 кг" : tier.n;
-  $("#plateW").textContent = bento ? "650 г, на 1–3 человека" : big ? "от 3 кг, ярусы по желанию" : `${wn}, примерно ${g} гостей`;
+  $("#plateW").textContent = bento ? "650 г, на 1–4 человека" : big ? "от 3 кг, ярусы по желанию" : `${wn}, примерно ${g} гостей`;
   $("#wVal").textContent = wn;
   state = {fmt, w, wn: bento ? "650 г" : wn, f: f.n, ins, lines, sum: $("#sum").textContent, bento, plain};
 }
