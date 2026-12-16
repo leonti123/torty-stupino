@@ -1,3 +1,7 @@
+/* old phones (Safari < 15.4, Chrome < 103): no structuredClone, randomUUID, AbortSignal.timeout */
+const clone = v => typeof structuredClone === 'function' ? structuredClone(v) : JSON.parse(JSON.stringify(v));
+const uuid = () => (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : ([1e7]+-1e3+-4e3+-8e3+-1e11).replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
+const timeoutSignal = ms => { try { if (typeof AbortController === 'undefined') return undefined; const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal; } catch (e) { return undefined; } };
 const url = 'https://script.google.com/macros/s/AKfycbxnFnHBSKklxsscrqWAahKGwBpTDTxOxzAihwzFoDfzHCqZb0r_AFOCXp5h16EAFWtH/exec';
 const sections = {cat:'Каталог десертов',tiers:'Цены тортов по весу',fmt:'Начинки',rates:'Бенто, декор и доставка',docs:'Документы и сертификаты',gallery:'Галерея работ',texts:'Тексты страницы',photos:'Фотографии страницы',links:'Контактные ссылки'};
 const fields = {
@@ -37,7 +41,7 @@ function page(title,back) {
   return body;
 }
 async function api(payload) {
-  const res=await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload),signal:AbortSignal.timeout(110000)});
+  const res=await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload),signal:timeoutSignal(110000)});
   if(!res.ok) throw Error('Связь с сервером прервалась.');
   return await res.json();
 }
@@ -57,8 +61,8 @@ function dbWrite(value) {
 }
 async function enter() {
   const draft=await dbWrite();
-  state=draft?.state || structuredClone(window.SITE_DATA);
-  for(const k of ['tiers','docs']) if(!state[k]) state[k]=structuredClone(window.SITE_DATA[k]||[]);
+  state=draft?.state || clone(window.SITE_DATA);
+  for(const k of ['tiers','docs']) if(!state[k]) state[k]=clone(window.SITE_DATA[k]||[]);
   files=draft?.files || {};
   dirty=Boolean(draft);
   menu();
@@ -148,7 +152,7 @@ function images(label, value, many, stage, changed) {
     try{
       const added=[];
       for(const file of input.files){
-        const path='img/u/c/'+crypto.randomUUID().replaceAll('-','')+'.jpg';
+        const path='img/u/c/'+uuid().split('-').join('')+'.jpg';
         stage[path]=await resize(file);added.push(path);
       }
       paths=many?paths.concat(added):added;changed(many?paths:paths[0]);paint();msg.textContent='';
@@ -161,7 +165,7 @@ function edit(key,index,filter){
   const back=()=>list(key,filter);
   const body=page(index<0?'Добавить · '+sections[key]:sections[key],back), form=el('form');
   const fixed=!fields[key], original=fixed?staticFields[key][index]:state[key][index];
-  const row=fixed?{value:state[key][original.key]??original.value}:structuredClone(original||{});
+  const row=fixed?{value:state[key][original.key]??original.value}:clone(original||{});
   const schema=fields[key]||[['value',original.label||original.title,key==='photos'?'image':key==='texts'?'long':key==='rates'?'number':'url']];
   const stage={};
   for(const [name,label,type] of schema){
@@ -193,8 +197,8 @@ function edit(key,index,filter){
     e.preventDefault();
     if(schema.some(([k,,type])=>(type==='images'&&!row[k]?.length)||(type==='image'&&!row[k]))){msg.textContent='Добавьте фото.';return}
     if(key==='links'&&!/^(https?:\/\/|tel:)/i.test(row.value)){msg.textContent='Укажите ссылку https:// или tel:.';return}
-    const next=structuredClone(state);
-    if(key==='cat' && !row.id) row.id=crypto.randomUUID();
+    const next=clone(state);
+    if(key==='cat' && !row.id) row.id=uuid();
     if(fixed) next[key][original.key]=row.value;
     else if(index<0)next[key].push(row);
     else next[key][index]=row;
@@ -202,7 +206,7 @@ function edit(key,index,filter){
   };
   if(!fixed && index>=0 && !((key==='fmt'||key==='tiers') && state[key].length===1))form.append(button('Удалить',async()=>{
     if(!confirm('Удалить эту запись из черновика?'))return;
-    const next=structuredClone(state);next[key].splice(index,1);await record(next);
+    const next=clone(state);next[key].splice(index,1);await record(next);
   }));
 }
 async function save(){
