@@ -88,7 +88,7 @@ function calc() {
   const decNames = $$('[name="dec"]:checked').filter(x => on(x.value)).map(x => x.closest("label").textContent.trim().toLowerCase());
   if (decNames.length) lines.push(["Декор: " + decNames.join(", "), "при обсуждении"]);
   if (plain) lines.push(["Ровное покрытие под ваш декор", "входит"]);
-  lines.push([del ? "Доставка по Ступино" : "Самовывоз, район школы №5", del ? rub(del) : "0 ₽"]); min += del; max += del;
+  lines.push([del ? "Доставка по Ступино" : "Самовывоз: ул. Чайковского, 23, подъезд 4", del ? rub(del) : "0 ₽"]); min += del; max += del;
   $("#checkList").innerHTML = lines.map(([a, b]) => `<li><span>${esc(a)}</span><span>${esc(b)}</span></li>`).join("");
   $("#sum").textContent = big && !bento ? "по договорённости" : min === max ? rub(min) : `${rub(min).replace(" ₽", "")}–${rub(max)}`;
   /* the cake on the plate */
