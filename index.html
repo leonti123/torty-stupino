@@ -10,7 +10,7 @@
 <link rel="preload" href="fonts/yeseva-one-400-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/golos-text-400-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/bad-script-400-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 29C8 22 5 16 6 11c1-4 5-6 10-6s9 2 10 6c1 5-2 11-10 18z' fill='%23e23b4a'/%3E%3Cpath d='M11 5c2 2 8 2 10 0' stroke='%234f7b4e' stroke-width='3' fill='none'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="master.css">
 </head>
@@ -323,10 +323,22 @@
       <a class="btn btn--berry" href="https://max.ru/channel_natastupino" target="_blank" rel="noopener">Канал в MAX</a>
     </div>
     <ul class="home__list">
-      <li><b>Клубнично-творожный торт без выпечки</b><span>15 минут работы, остальное сделает холодильник</span></li>
-      <li><b>Апельсиновые кексы с шоколадом</b><span>чтобы дом пах апельсином весь вечер</span></li>
-      <li><b>Кокосовый торт без выпечки</b><span>печенье, сливочный сыр и кокосовая стружка</span></li>
-      <li><b>Лимонный торт со сгущёнкой</b><span>с лёгкой кислинкой, тоже без духовки</span></li>
+      <li>
+        <button type="button" class="recipe-open" aria-haspopup="dialog"><b>Клубнично-творожный торт без выпечки</b><span>15 минут работы, остальное сделает холодильник</span></button>
+        <template><h3>Ингредиенты</h3><p>Печенье, сливочное масло, творог, сметана, сахар, ваниль, желатин, вода и свежая или замороженная клубника.</p><h3>Приготовление</h3><ol><li>Измельчите печенье, смешайте с растопленным маслом и утрамбуйте на дне разъёмной формы. Уберите в холодильник на 15 минут.</li><li>Пробейте блендером творог со сметаной, сахаром и ванилью до гладкости.</li><li>Залейте желатин водой, дайте набухнуть и прогрейте до растворения, не доводя до кипения. Влейте в крем и снова пробейте блендером.</li><li>Вмешайте нарезанную клубнику. Замороженные ягоды не размораживайте до конца.</li><li>Вылейте крем на основу и охладите в течение 4–5 часов или оставьте в холодильнике на ночь.</li></ol></template>
+      </li>
+      <li>
+        <button type="button" class="recipe-open" aria-haspopup="dialog"><b>Апельсиновые кексы с шоколадом</b><span>чтобы дом пах апельсином весь вечер</span></button>
+        <template><h3>Ингредиенты</h3><p>250 г муки, 2 яйца, 120 г сахара, 100 г сливочного масла, 100 мл молока, 1 апельсин, 100 г шоколада, по 10 г ванильного сахара и разрыхлителя, щепотка соли.</p><h3>Приготовление</h3><ol><li>Взбейте мягкое масло с сахаром и ванильным сахаром. Добавьте яйца и перемешайте.</li><li>Влейте молоко, добавьте цедру и немного сока апельсина.</li><li>Смешайте муку, разрыхлитель и соль. Соедините с жидкой смесью и быстро перемешайте, чтобы кексы остались пышными.</li><li>Вмешайте кусочки шоколада. Разложите тесто по формочкам и выпекайте при 180 °C около 25–30 минут. Немного остудите.</li></ol></template>
+      </li>
+      <li>
+        <button type="button" class="recipe-open" aria-haspopup="dialog"><b>Кокосовый торт без выпечки</b><span>печенье, сливочный сыр и кокосовая стружка</span></button>
+        <template><h3>Ингредиенты</h3><p>200 г печенья, 80 г сливочного масла, 350 г сливочного сыра, 200 г сгущённого молока, 250 мл сливок 33%, 100 г кокосовой стружки и 12 г желатина.</p><h3>Приготовление</h3><ol><li>Раскрошите печенье, смешайте с растопленным маслом и плотно утрамбуйте на дне формы.</li><li>Соедините сыр со сгущёнкой и добавьте кокосовую стружку.</li><li>Подготовьте желатин по инструкции на упаковке. Отдельно взбейте сливки, введите растворённый желатин и аккуратно вмешайте в сырную массу.</li><li>Выложите крем на основу. Оставьте в холодильнике минимум на 5 часов, а лучше на ночь.</li></ol></template>
+      </li>
+      <li>
+        <button type="button" class="recipe-open" aria-haspopup="dialog"><b>Лимонный торт со сгущёнкой</b><span>с лёгкой кислинкой, тоже без духовки</span></button>
+        <template><h3>Ингредиенты</h3><p>220 г печенья, 90 г сливочного масла, 200 г сгущённого молока, 350 г сливочного сыра, 200 мл сливок 33%, сок и цедра двух лимонов, 12 г желатина.</p><h3>Приготовление</h3><ol><li>Измельчите печенье, смешайте с растопленным маслом и утрамбуйте на дне формы.</li><li>Соедините сливочный сыр со сгущёнкой, добавьте сок и цедру лимонов.</li><li>Взбейте сливки и подготовьте желатин по инструкции на упаковке. Вмешайте их в крем.</li><li>Выложите крем на основу и уберите в холодильник на 5–6 часов.</li></ol></template>
+      </li>
     </ul>
   </div>
 </section>
@@ -461,6 +473,25 @@
 </footer>
 
 <a class="fab btn btn--berry" href="#raschet">Рассчитать торт</a>
+
+<dialog id="recipe" aria-labelledby="recipeTitle">
+  <button type="button" class="dlg__x" aria-label="Закрыть рецепт" autofocus>×</button>
+  <h2 id="recipeTitle"></h2>
+  <div id="recipeBody"></div>
+</dialog>
+<script>
+  (function () {
+    var dialog = document.getElementById('recipe');
+    document.querySelectorAll('.recipe-open').forEach(function (button) {
+      button.addEventListener('click', function () {
+        document.getElementById('recipeTitle').textContent = button.querySelector('b').textContent;
+        document.getElementById('recipeBody').innerHTML = button.nextElementSibling.innerHTML;
+        dialog.showModal();
+        dialog.scrollTop = 0;
+      });
+    });
+  })();
+</script>
 
 <dialog class="dlg" id="dlg" aria-labelledby="dlgT">
   <button class="dlg__x" type="button" aria-label="Закрыть">×</button>

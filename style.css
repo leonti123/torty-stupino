@@ -412,7 +412,16 @@ p{margin:0 0 1em}
 .home__in{display:grid;grid-template-columns:.9fr 1.1fr;gap:44px;align-items:center;background:#fff;border-radius:30px;padding:40px;box-shadow:var(--shadow-s);border:1px solid #f6e3e7}
 .home__in p{color:var(--ink-2)}
 .home__list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.home__list li{background:var(--petal);border-radius:16px;padding:16px 16px 14px}
+.recipe-open{display:block;width:100%;height:100%;border:0;text-align:left;color:inherit;font:inherit;cursor:pointer;background:var(--petal);border-radius:16px;padding:16px 16px 14px}
+.recipe-open::after{content:"Открыть рецепт →";display:block;color:var(--berry);font-weight:700;font-size:14px;margin-top:10px}
+.recipe-open:hover,.recipe-open:focus-visible{background:var(--blush)}
+#recipe{width:min(560px,94vw);max-height:86vh;border-radius:22px;padding:24px;overscroll-behavior:contain}
+#recipe h2{font-size:clamp(23px,5vw,32px);padding-right:36px;margin:0}
+#recipe h3{color:var(--berry);margin:18px 0 6px}
+#recipe p,#recipe ol{margin:0}
+#recipe ol{padding-left:22px}
+#recipe li+li{margin-top:10px}
+#recipe li::marker{color:var(--berry);font-weight:bold}
 .home__list b{display:block;font:400 17.5px/1.25 var(--disp);margin-bottom:4px}
 .home__list span{font-size:14px;color:var(--ink-2)}
 
