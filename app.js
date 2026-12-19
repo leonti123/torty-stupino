@@ -207,7 +207,7 @@ form.addEventListener("submit", async e => {
     if (ORDER_URL) { try { res = await post(ORDER_URL, order); } catch (err) { if (err.message === "bad_contact") throw err; } }
     if (!res || res.fwd) {
       const when = [f.date.value.split("-").reverse().join("."), f.time.value].filter(Boolean).join(" ");
-      const details = ["Сайт torty-stupino", "что: " + f.what.value, f.weight.value && "вес: " + f.weight.value, "когда: " + when, f.filling.value && "начинка: " + f.filling.value,
+      const details = ["Сайт tortystupino.ru", "что: " + f.what.value, f.weight.value && "вес: " + f.weight.value, "когда: " + when, f.filling.value && "начинка: " + f.filling.value,
         f.text.value.trim() && "надпись: " + f.text.value.trim(), (f.get.value === "delivery" ? "доставка: " + f.address.value.trim() : "самовывоз"),
         "напоминание: " + f.remind.value, f.calc.value && "расчёт: " + f.calc.value, "связь: " + f.contact.value, comment].filter(Boolean).join(", ");
       const lead = post(LEAD_URL, {site: location.hostname, name: order.name, phone: order.phone, details: (res ? "№" + res.id + ", " : "") + details, comment, website: order.website});
