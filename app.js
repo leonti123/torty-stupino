@@ -219,6 +219,7 @@ form.addEventListener("submit", async e => {
     $("#sentBot").hidden = !(remindMax && res.link);
     if (res.link) $("#sentBotA").href = res.link;
     sent.hidden = false;
+    if (window.goal) goal("lead");
   } catch { failed.hidden = false; }
   finally { sendBtn.textContent = "Отправить заявку"; sendBtn.disabled = false; }
 });
