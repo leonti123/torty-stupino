@@ -1,0 +1,39 @@
+@font-face{font-family:Y;src:url(../fonts/yeseva-one-400-cyrillic.woff2)}
+@font-face{font-family:Y;src:url(../fonts/yeseva-one-400-latin.woff2);unicode-range:U+0000-00FF}
+@font-face{font-family:G;src:url(../fonts/golos-text-500-cyrillic.woff2)}
+@font-face{font-family:G;src:url(../fonts/golos-text-500-latin.woff2);unicode-range:U+0000-00FF,U+20BD}
+@font-face{font-family:C;src:url(../fonts/cormorant-infant-normal-700-cyrillic.woff2)}
+@font-face{font-family:C;src:url(../fonts/cormorant-infant-normal-700-latin.woff2);unicode-range:U+0000-00FF}
+*{box-sizing:border-box}
+body{margin:0;color:#63152d;background:#fff6f5;font:16px/1.45 G, sans-serif}
+main{width:min(1120px,100%);min-height:100vh;margin:auto;padding:32px;display:grid;grid-template-columns:1.35fr 1fr;gap:6%;align-items:center}
+.preview{display:grid;justify-items:center;min-width:0}
+canvas{display:block;width:100%;height:auto;aspect-ratio:1;border-radius:4px;box-shadow:0 12px 45px #73324822}
+.controls{min-width:0}
+h1{font:clamp(28px,3vw,38px)/1.2 Y,serif;margin:0 0 8px}
+p{margin:0 0 18px;font-size:15px;color:#754358}
+label{display:block;margin:0 0 14px}
+input,button{display:block;width:100%;font:inherit;color:inherit;accent-color:#a51c40}
+input:not([type=range]),button{border:1px solid #dfb4c0;background:white;border-radius:12px;padding:11px 14px;margin-top:5px}
+input[type=file]{padding:6px;cursor:pointer}
+input::file-selector-button{border:0;background:#fae3e7;padding:8px;color:#782041;font:inherit;border-radius:7px;cursor:pointer;margin-right:8px}
+input[type=range]{margin:0;height:32px;cursor:pointer}
+fieldset{margin:16px 0 12px;padding:0;min-width:0;border:0}
+fieldset label{display:grid;grid-template-columns:154px minmax(0,1fr);align-items:center;margin-bottom:6px;font-size:15px}
+button{color:white;background:#9c1e43;border:0;cursor:pointer;padding:14px}
+button:disabled{background:#885365;cursor:default}
+button:not(:disabled):hover{background:#791737}
+:focus-visible{outline:3px solid #b72b52;outline-offset:3px}
+#status{color:#93213b;margin:8px 0}
+#status:empty{margin:0}
+.hint{font-size:14px;margin:12px 0 0}
+@media(max-width:800px){
+  main{display:block;max-width:510px;padding:0 18px 26px}
+  .preview{position:sticky;top:0;padding:14px 0;background:#fff6f5;z-index:1;margin-bottom:6px}
+  canvas{max-width:min(33vh,340px);max-width:min(33svh,340px);box-shadow:0 5px 16px #73324820}
+  h1{font-size:26px}
+  label,p{margin-bottom:10px}
+  input,button{scroll-margin-top:calc(33vh + 40px)}
+  fieldset label{grid-template-columns:143px minmax(0,1fr);font-size:14px}
+}
+@media(max-height:550px){.preview{position:static}}

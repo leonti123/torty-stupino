@@ -94,6 +94,7 @@ function menu(message=''){
   const body=page('Режим мастера');
   const nav=el('div',undefined,{class:'choices'});
   for(const [key,label] of Object.entries(sections)) nav.append(button(label,()=>list(key)));
+  nav.append(el('a','Редактор карточек ВК ↗',{href:'./editor/',target:'_blank',rel:'noopener',class:'vk-editor'}));
   const status=el('p',message || (dirty?'Есть неопубликованные изменения.':''),{role:'status'});
   const publish=button('Опубликовать изменения',()=>save(),true);
   publish.disabled=!dirty;

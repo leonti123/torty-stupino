@@ -15,3 +15,6 @@
 .master-dialog fieldset{border:1px solid #ddd0d5;border-radius:8px;padding:12px}
 .master-dialog [role=status]{margin:0;color:#7a3545}
 .master-dialog .choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:7px}
+
+.master-dialog .vk-editor{display:flex;align-items:center;border:1px solid #bca4ab;border-radius:8px;padding:9px;color:#821638;background:#fdebf0;text-decoration:none}
+.master-dialog .vk-editor:hover,.master-dialog .vk-editor:focus-visible{text-decoration:underline}
