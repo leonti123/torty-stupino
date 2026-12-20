@@ -49,7 +49,7 @@ $$("[data-order]").forEach(b => b.addEventListener("click", () => orderThis(b.da
 
 /* ---------- fillings ---------- */
 const FIL = SITE_DATA.fmt;
-$("#fillList").innerHTML = FIL.map(f => `<li class="fl-i">${f.img ? `<img class="fl-pic" src="${esc(f.img)}" alt="Разрез: ${esc(f.n)}" width="560" height="407" loading="lazy">` : `<div class="layers" aria-hidden="true">${(f.c || ["#f4dfb4","#fffaf6","#d64262"]).map(c => `<i style="background:${c}"></i>`).join("")}</div>`}<b>${esc(f.n)}</b><span>${esc(f.d)}</span></li>`).join("");
+$("#fillList").innerHTML = FIL.map(f => `<li class="fl-i">${f.img ? `<img class="fl-pic" src="${esc(f.img)}" alt="Разрез: ${esc(f.n)}" width="560" height="382" loading="lazy">` : `<div class="layers" aria-hidden="true">${(f.c || ["#f4dfb4","#fffaf6","#d64262"]).map(c => `<i style="background:${c}"></i>`).join("")}</div>`}<b>${esc(f.n)}</b><span>${esc(f.d)}</span></li>`).join("");
 $("#fill").innerHTML = FIL.map((f, i) => `<option value="${i}">${esc(f.n)}</option>`).join("");
 $("#formFill").insertAdjacentHTML("beforeend", FIL.map(f => `<option>${esc(f.n)}</option>`).join(""));
 
