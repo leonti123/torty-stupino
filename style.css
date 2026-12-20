@@ -435,9 +435,10 @@ p{margin:0 0 1em}
 .deliv dd{margin:0;font-size:15.5px;color:#3b3c60}
 .deliv__btns{display:flex;flex-wrap:wrap;gap:10px}
 .map{margin:0;position:relative;border-radius:28px;overflow:hidden;box-shadow:var(--shadow);border:6px solid #fff}
-.map img{width:100%;aspect-ratio:1200/760;object-fit:cover}
-.map__pin{position:absolute;left:50%;top:50%;width:54px;height:54px;transform:translate(-50%,-80%);background:#fff;border-radius:50% 50% 50% 0;rotate:-45deg;display:grid;place-items:center;box-shadow:0 8px 18px rgba(0,0,0,.3)}
+.map img{width:100%;aspect-ratio:1200/760;object-fit:cover;transform:scale(1.45)}
+.map__pin{position:absolute;left:50%;top:50%;width:46px;height:46px;transform:translate(-50%,-120.71%) rotate(-45deg);background:#fff;border-radius:50% 50% 50% 0;display:grid;place-items:center;box-shadow:0 8px 18px rgba(0,0,0,.3)}
 .map__pin svg{width:30px;height:30px;rotate:45deg}
+.map__address{position:absolute;top:calc(50% + 6px);left:50%;transform:translateX(-50%);white-space:nowrap;background:var(--berry);color:white;font-size:clamp(12px,3.55vw,16px);font-weight:700;border-radius:12px;padding:6px 12px;box-shadow:var(--shadow-s)}
 .map figcaption{position:absolute;right:8px;bottom:6px;font-size:11px;background:rgba(255,255,255,.85);padding:2px 6px;border-radius:6px}
 
 /* faq */

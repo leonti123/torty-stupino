@@ -169,6 +169,13 @@ const NO_FILL = ["Меренговый рулет"];
 /* a roll has no inscription either */
 const NO_TEXT = ["Меренговый рулет"];
 const syncWhat = () => { const w = form.elements.what.value, off = NO_FILL.includes(w), noText = NO_TEXT.includes(w);
+  const custom = w === "Вертикальный торт" || w === "Свадебный торт";
+  $("#customPrice").hidden = !custom;
+  if (custom) {
+    form.elements.calc.value = "";
+    form.elements.weight.value = "";
+    $("#calcLine").hidden = true;
+  }
   $("#fillBox").hidden = off; if (off) form.elements.filling.value = "";
   $("#textBox").hidden = noText; if (noText) form.elements.text.value = ""; };
 form.addEventListener("change", e => { if (e.target.name === "get") syncGet(); if (e.target.name === "what") syncWhat(); });
