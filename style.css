@@ -355,6 +355,7 @@ p{margin:0 0 1em}
 .fl-i:hover{transform:translateY(-3px)}
 .layers{height:44px;border-radius:10px;margin-bottom:10px;overflow:hidden;display:flex;flex-direction:column}
 .layers i{flex:1}
+.fl-pic{display:block;width:100%;height:auto;aspect-ratio:560/407;object-fit:cover;border-radius:10px;margin-bottom:10px;background:#fbe3e8}
 .fl-i b{display:block;font:400 18px/1.2 var(--disp);margin-bottom:4px}
 .fl-i span{font-size:13.5px;color:var(--ink-2);line-height:1.4;display:block}
 
