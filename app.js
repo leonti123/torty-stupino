@@ -19,8 +19,8 @@ if (Date.now() >= STOP) $(".stop").remove(); else { tick(); setInterval(tick, 30
 const CAT = SITE_DATA.cat;
 const esc = value => String(value).replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 $("#catGrid").innerHTML = CAT.map(c => `<button class="card" type="button" data-id="${esc(c.id)}">
-  <span class="card__img"><img src="${esc(c.img)}" alt="${esc(c.n)}" loading="lazy" width="640" height="640"><span class="card__tag">${esc(c.tag)}</span></span>
-  <span class="card__b"><span class="card__h">${esc(c.n)}</span><span class="card__d">${esc(c.d.match(/^[^.]+\./)?.[0] || c.d)}</span><span class="card__price"><b>${esc(c.p)}</b><span>Подробнее</span></span></span></button>`).join("");
+  <span class="card__img"><img src="${esc(c.img)}" alt="${esc(c.n)}" loading="lazy" width="640" height="640">${c.tag ? `<span class="card__tag">${esc(c.tag)}</span>` : ""}</span>
+  <span class="card__b"><span class="card__h">${esc(c.n)}</span><span class="card__d">${esc((c.d || "").match(/^[^.!?\n]+[.!?]?/)?.[0] || "")}</span><span class="card__price"><b>${esc(c.p)}</b><span>Подробнее</span></span></span></button>`).join("");
 
 const dlg = $("#dlg");
 let dlgItem = null;
@@ -29,7 +29,7 @@ $("#catGrid").addEventListener("click", e => {
   const c = CAT.find(x => x.id === b.dataset.id); dlgItem = c;
   $("#dlgImg").src = c.img; $("#dlgImg").alt = c.n;
   $("#dlgT").textContent = c.n; $("#dlgP").textContent = c.p; $("#dlgD").textContent = c.d;
-  $("#dlgL").innerHTML = c.details.split("\n").filter(Boolean).map(x => `<li>${esc(x)}</li>`).join("");
+  $("#dlgL").innerHTML = (c.details || "").split("\n").filter(Boolean).map(x => `<li>${esc(x)}</li>`).join("");
   dlg.showModal();
 });
 $$("dialog .dlg__x").forEach(b => b.addEventListener("click", () => b.closest("dialog").close()));
@@ -39,7 +39,7 @@ const WHAT = {bento: "Бенто-торт", roll: "Меренговый руле
 function orderThis(name) {
   const sel = $("#form").elements.what;
   const opt = [...sel.options].find(o => o.text === (WHAT[name] || name));
-  sel.value = opt ? opt.text : "Торт"; sel.dispatchEvent(new Event("change", {bubbles: true}));
+  sel.value = opt ? opt.text : /бенто/i.test(name) ? "Бенто-торт" : "Торт"; sel.dispatchEvent(new Event("change", {bubbles: true}));
   if (!opt) { const c = $("#form").elements.comment; if (!c.value.includes(name)) c.value = (name + ". " + c.value).trim(); }
   $("#zakaz").scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
   setTimeout(() => $("#form").elements.name.focus({preventScroll: true}), 600);

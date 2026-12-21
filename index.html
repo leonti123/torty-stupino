@@ -15,10 +15,10 @@
 <link rel="preload" href="fonts/yeseva-one-400-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/golos-text-400-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/bad-script-400-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 29C8 22 5 16 6 11c1-4 5-6 10-6s9 2 10 6c1 5-2 11-10 18z' fill='%23e23b4a'/%3E%3Cpath d='M11 5c2 2 8 2 10 0' stroke='%234f7b4e' stroke-width='3' fill='none'/%3E%3C/svg%3E">
 <link rel="icon" href="favicon.ico" sizes="any">
-<link rel="stylesheet" href="master.css?v=2">
+<link rel="stylesheet" href="master.css?v=3">
 <script>
 (function(m,e,t,r,i,k,a){m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};m[i].l=1*new Date();
 for (var j = 0; j < document.scripts.length; j++) {if (document.scripts[j].src === r) { return; }}
@@ -143,7 +143,7 @@ document.addEventListener("click", function(e){
   <div class="wrap">
     <div class="head">
       <h2 id="cat-h">Форматы и цены</h2>
-      <p>Цена зависит от начинки, веса и декора. Стоимость вертикальных и свадебных тортов рассчитываю индивидуально.</p>
+      <p>Торты от 2 кг с простым декором из наличия — от 2 500 ₽ за кг. Стоимость вертикальных и свадебных тортов рассчитываю индивидуально.</p>
     </div>
     <div class="cat__grid" id="catGrid"></div>
     <article class="nodecor">
@@ -200,7 +200,7 @@ document.addEventListener("click", function(e){
 
         <fieldset class="dec" id="decBox">
           <legend>Декор</legend>
-          <p class="dec__note">Цена декора зависит от выбора, назову её, когда обсудим торт.</p>
+          <p class="dec__note">Простой декор из наличия входит в цену. Стоимость дополнительных украшений обсудим отдельно.</p>
           <label class="tg"><input type="checkbox" name="dec" value="berries"><span>Свежие ягоды</span></label>
           <label class="tg"><input type="checkbox" name="dec" value="pic"><span>Перенос фото на сахарную картинку</span></label>
           <label class="tg"><input type="checkbox" name="dec" value="balls"><span>Шоколадные шары</span></label>
@@ -227,7 +227,7 @@ document.addEventListener("click", function(e){
         <p class="check__t">Чек торта</p>
         <ul id="checkList"></ul>
         <p class="check__sum"><span>Примерно</span><b id="sum">5 300 ₽</b></p>
-        <p class="check__note">В чеке цена по весу без декора. Вертикальные и свадебные торты рассчитываю отдельно. Чтобы узнать стоимость, выберите вид торта в форме заказа.</p>
+        <p class="check__note">В цену торта по весу входит простой декор из наличия. Вертикальные и свадебные торты рассчитываю отдельно. Чтобы узнать стоимость, выберите вид торта в форме заказа.</p>
         <button class="btn btn--berry btn--wide" type="button" id="calcSend">Отправить расчёт Наталье</button>
       </aside>
     </div>
@@ -395,7 +395,7 @@ document.addEventListener("click", function(e){
   <div class="wrap faq__in">
     <h2 id="faq-h">Частые вопросы</h2>
     <div class="faq__list">
-      <details><summary>Сколько стоит торт?</summary><p>Торты от 2 500 ₽ за кг, точная цена зависит от начинки, веса и декора. Бенто 650 г 2 600 ₽, меренговый рулет 1,3–1,4 кг 3 500 ₽. Вертикальные, свадебные и все торты тяжелее 3 кг рассчитываю индивидуально.</p></details>
+      <details><summary>Сколько стоит торт?</summary><p>Торты от 2 кг с простым декором из наличия стоят от 2 500 ₽ за кг. Точная цена зависит от начинки, веса и декора. Бенто 650 г 2 600 ₽, меренговый рулет 1,3–1,4 кг 3 500 ₽. Вертикальные, свадебные и все торты тяжелее 3 кг рассчитываю индивидуально.</p></details>
       <details><summary>Сколько нужно торта на моё количество гостей?</summary><p>Считаю примерно 150 г на человека: торт 2 кг на 13–14 человек, 2,5 кг примерно на 17, 3 кг на 20 гостей. Бенто 650 г рассчитан на 1–4 человека.</p></details>
       <details><summary>За сколько дней заказывать?</summary><p>Чем раньше, тем лучше: даты на праздники заканчиваются первыми. Перед 8 марта, Днём матери и Новым годом я объявляю стоп-заказ за пару дней.</p></details>
       <details><summary>Можно ли сделать торт по моей картинке?</summary><p>Да. Пришлите фото или опишите идею, сделаю декор по ней. Сахарную картинку печатаю с любым изображением.</p></details>
@@ -536,9 +536,9 @@ document.addEventListener("click", function(e){
   <button class="dlg__x" type="button" aria-label="Закрыть">×</button>
 </dialog>
 
-<script>document.write('<script src="data.js?t=' + Math.floor(Date.now()/60000) + '"><\/script>')</script>
+<script>document.write('<script src="data.js?t=' + Date.now() + '"><\/script>')</script>
 <script src="content.js?v=7"></script>
-<script src="app.js?v=11"></script>
-<script type="module" src="master.js?v=9"></script>
+<script src="app.js?v=12"></script>
+<script type="module" src="master.js?v=10"></script>
 </body>
 </html>

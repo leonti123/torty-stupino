@@ -9,7 +9,7 @@ const fields = {
  fmt:[['n','Название'],['d','Состав','long'],['img','Картинка разреза','image']],
  tiers:[['n','Подпись, например 2 кг'],['w','Вес в кг, например 2.5','decimal'],['p','Цена, ₽','number']],
  docs:[['n','Подпись к документу','long'],['img','Фото документа','image']],
- gallery:[['n','Подпись к фото'],['f','Категории через пробел: yub, kid, berry, ins'],['img','Фото работы','image']]
+ gallery:[['n','Подпись к фото'],['f','Категории через пробел: yub, kid, berry, ins, vert, princess'],['img','Фото работы','image']]
 };
 const dialog = document.createElement('dialog');
 dialog.className = 'master-dialog';
@@ -59,13 +59,86 @@ function dbWrite(value) {
     };
   });
 }
+const pendingKey=draftKey+'-published';
+async function freshVersion() {
+  const response=await fetch('data.js?t='+Date.now(),{cache:'no-store',signal:timeoutSignal(12000)});
+  if(!response.ok) throw Error();
+  const match=(await response.text()).match(/\/\*rev:(\d+)\*\//);
+  if(!match) throw Error();
+  return Number(match[1]);
+}
+function waitForSite(rev){
+  const body=page('Обновление сайта');
+  const msg=el('p','Изменения приняты. Проверяю, когда они станут видны посетителям…',{role:'status'});
+  const check=button('Проверить ещё раз',poll);
+  body.append(msg,check);
+  let attempts=0;
+  async function poll(){
+    if(!dialog.open || !body.isConnected || check.disabled)return;
+    check.disabled=true;
+    try{
+      if(await freshVersion()>=rev){
+        localStorage.removeItem(pendingKey);
+        location.reload();
+        return;
+      }
+    }catch{}
+    check.disabled=false;
+    msg.textContent='Изменения приняты. Сайт ещё обновляется. После обновления страница перезагрузится сама. Можно закрыть это окно.';
+    if(++attempts<18)setTimeout(poll,7000);
+  }
+  poll();
+}
 async function enter() {
+  const current=await freshVersion().catch(()=>0);
+  if(current>window.SITE_DATA.rev){location.reload();return}
+  const pending=Number(localStorage.getItem(pendingKey));
+  if(pending>window.SITE_DATA.rev){waitForSite(pending);return}
+  if(pending)localStorage.removeItem(pendingKey);
   const draft=await dbWrite();
   state=draft?.state || clone(window.SITE_DATA);
   for(const k of ['tiers','docs']) if(!state[k]) state[k]=clone(window.SITE_DATA[k]||[]);
   files=draft?.files || {};
   dirty=Boolean(draft);
+  if(state.rev>window.SITE_DATA.rev){waitForSite(state.rev);return}
+  if(state.rev<window.SITE_DATA.rev){recover();return}
   menu();
+}
+async function storeDraft(next,source=files){
+  const referenced=JSON.stringify(next), pending={};
+  for(const [path,b64] of Object.entries(source))if(referenced.includes(path))pending[path]=b64;
+  await dbWrite({state:next,files:pending});state=next;files=pending;dirty=true;
+}
+function recover(){
+  const body=page('На сайте уже есть новые изменения');
+  body.append(el('p','На этом устройстве остался старый черновик. Выберите товары и фото, которые хотите перенести в свежую версию. Остальные изменения старого черновика не перенесутся.'));
+  const picks=[];
+  const norm=s=>String(s||'').toLowerCase().replace(/[^а-яёa-z0-9]/g,'');
+  for(const key of ['cat','gallery']){
+    for(const row of state[key]){
+      if(!files[row.img])continue;
+      const i=window.SITE_DATA[key].findIndex(x=>(row.id && row.id===x.id)||norm(x.n)===norm(row.n));
+      const label=el('label',undefined,{class:'recover-row'});
+      const box=el('input',undefined,{type:'checkbox'});
+      label.append(box,el('img',undefined,{src:photoURL(row.img),alt:''}),el('span',sections[key]+' · '+row.n+(i>=0?' (заменить на сайте)':'')));
+      body.append(label);picks.push({box,key,row,i});
+    }
+  }
+  if(picks.length)body.append(button('Перенести выбранное в черновик',async()=>{
+    const chosen=picks.filter(x=>x.box.checked);
+    if(!chosen.length || !confirm('Создать свежий черновик с выбранными позициями? Остальные правки старого черновика будут удалены.'))return;
+    const next=clone(window.SITE_DATA);
+    for(const {key,row,i} of chosen){
+      if(i<0)next[key].push(row);
+      else next[key][i]={...row,...(key==='cat'?{id:next[key][i].id}:{})};
+    }
+    await storeDraft(next);menu('Проверьте перенесённые позиции и опубликуйте изменения.');
+  },true));
+  body.append(button('Посмотреть старый черновик',()=>menu('Старый черновик. Для публикации вернитесь к переносу изменений.')));
+  body.append(button('Открыть сайт без старого черновика',async()=>{
+    if(!confirm('Удалить неопубликованный черновик с этого устройства?'))return;
+    await dbWrite(null);await enter();
+  }));
 }
 async function login() {
   const body=page('Вход для мастера');
@@ -97,7 +170,8 @@ function menu(message=''){
   nav.append(el('a','Редактор карточек ВК ↗',{href:'./editor/',target:'_blank',rel:'noopener',class:'vk-editor'}));
   const status=el('p',message || (dirty?'Есть неопубликованные изменения.':''),{role:'status'});
   const publish=button('Опубликовать изменения',()=>save(),true);
-  publish.disabled=!dirty;
+  publish.disabled=!dirty || state.rev!==window.SITE_DATA.rev;
+  if(state.rev<window.SITE_DATA.rev)body.append(button('Вернуться к переносу изменений',recover,true));
   body.append(nav,status,publish);
   if(dirty) body.append(button('Сбросить черновик',async()=>{
     if(!confirm('Сбросить все неопубликованные изменения?')) return;
@@ -109,18 +183,44 @@ function list(key, filter='') {
   const body=page(sections[key],()=>menu());
   const input=el('input',undefined,{type:'search',placeholder:'Поиск', 'aria-label':'Поиск'});
   input.value=filter;body.append(input);
-  const rows=fields[key]?state[key]:staticFields[key];
+  let rows=fields[key]?state[key]:staticFields[key];
   if(fields[key]) body.append(button('Добавить',()=>edit(key,-1,filter),true));
-  const result=el('div',undefined,{class:'master-body'});body.append(result);
+  const sortable=key==='cat'||key==='gallery';
+  if(sortable)body.append(el('p','Нажмите на фото или название, чтобы изменить запись. После перестановки вернитесь назад и опубликуйте изменения.'));
+  const result=el('div',undefined,{class:'editor-list'});body.append(result);
+  const status=el('p','',{role:'status'});body.append(status);
   function draw(){
     result.replaceChildren();
     rows.forEach((row,i)=>{
       const title=fields[key]?(row.n || 'Запись'):(row.title+' · '+(row.label || state[key][row.key] || row.value).toString().trim());
-      if(!title.toLowerCase().includes(input.value.toLowerCase()))return;
-      const b=button(title,()=>edit(key,i,input.value));
-      if(key==='gallery'){const img=el('img',undefined,{src:photoURL(row.img),alt:''});b.prepend(img)}
-      result.append(b);
+      const shown=key==='cat'?title+' · '+(row.tag||'Без подписи'):title;
+      if(!shown.toLowerCase().includes(input.value.trim().toLowerCase()))return;
+      const b=button(shown,()=>edit(key,i,input.value));
+      if(!sortable){result.append(b);return}
+      const item=el('div',undefined,{class:'editor-row'});
+      b.prepend(el('img',undefined,{src:photoURL(row.img),alt:'',loading:'lazy'}));
+      item.append(b);
+      const moves=el('div',undefined,{class:'editor-moves'});
+      for(const [label,to] of [['В начало',0],['↑ Выше',i-1],['↓ Ниже',i+1]]){
+        const move=button(label,async()=>{
+          if(busy)return;
+          busy=true;
+          try{
+            const next=clone(state),items=next[key];
+            items.splice(to,0,items.splice(i,1)[0]);
+            await storeDraft(next);rows=state[key];draw();
+            const target=result.children[input.value.trim()?0:to];
+            target?.scrollIntoView({block:'nearest'});
+            status.textContent=title+' — позиция '+(to+1)+'. Сохранено в черновик.';
+          }catch{status.textContent='Не удалось сохранить порядок на устройстве.'}
+          finally{busy=false}
+        });
+        move.disabled=to<0||to===i||to>=rows.length;
+        moves.append(move);
+      }
+      item.append(moves);result.append(item);
     });
+    if(!result.children.length)result.append(el('p','Ничего не найдено. Очистите поиск, чтобы увидеть все записи.'));
   }
   input.oninput=draw;draw();
 }
@@ -190,9 +290,7 @@ function edit(key,index,filter){
   const msg=el('p','',{role:'status'});const submit=el('button','Сохранить в черновик',{type:'submit',class:'primary'});
   form.append(msg,submit);body.append(form);
   async function record(next) {
-    const referenced=JSON.stringify(next), pending={};
-    for(const [path,b64] of Object.entries({...files,...stage}))if(referenced.includes(path))pending[path]=b64;
-    await dbWrite({state:next,files:pending});state=next;files=pending;dirty=true;back();
+    await storeDraft(next,{...files,...stage});list(key,index<0?'':filter);
   }
   form.onsubmit=async e=>{
     e.preventDefault();
@@ -201,7 +299,7 @@ function edit(key,index,filter){
     const next=clone(state);
     if(key==='cat' && !row.id) row.id=uuid();
     if(fixed) next[key][original.key]=row.value;
-    else if(index<0)next[key].push(row);
+    else if(index<0){if(key==='gallery')next[key].unshift(row);else next[key].push(row)}
     else next[key][index]=row;
     try{await record(next)}catch{msg.textContent='Не удалось сохранить черновик на устройстве.'}
   };
@@ -218,10 +316,11 @@ async function save(){
   try{
     const result=await api({a:'save',base:state.rev,token,data:state,files:Object.entries(files).map(([path,b64])=>({path,b64}))});
     if(!result.ok){
+      if(result.err==='conflict' && result.rev>window.SITE_DATA.rev){waitForSite(result.rev);return}
       const errors={auth:'Срок входа истёк. Войдите снова.',conflict:'Сайт уже изменился. Черновик сохранён. Откройте свежую версию перед следующей правкой.',too_big:'Слишком большой объём данных.',too_many_files:'Слишком много новых фото за одну публикацию.',no_gh_token:'Публикация ещё не подключена.'};
       throw Error(errors[result.err]||'Сервер отклонил публикацию. Черновик сохранён.');
     }
-    state.rev=result.rev;await dbWrite(null);files={};dirty=false;
-    const done=page('Изменения отправлены');done.append(el('p','Изменения появятся на сайте после обновления GitHub Pages.'),button('Закрыть',()=>location.reload()));
+    state.rev=result.rev;localStorage.setItem(pendingKey,String(result.rev));await dbWrite(null);files={};dirty=false;
+    waitForSite(result.rev);
   }catch(err){menu(err.message)}finally{busy=false}
 }

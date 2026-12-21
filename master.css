@@ -18,3 +18,13 @@
 
 .master-dialog .vk-editor{display:flex;align-items:center;border:1px solid #bca4ab;border-radius:8px;padding:9px;color:#821638;background:#fdebf0;text-decoration:none}
 .master-dialog .vk-editor:hover,.master-dialog .vk-editor:focus-visible{text-decoration:underline}
+.master-body,.master-dialog form,.editor-list{grid-template-columns:minmax(0,1fr)}
+.master-dialog :is(input,textarea,select,button,label){min-width:0;overflow-wrap:anywhere}
+.editor-list,.editor-row{display:grid;gap:8px;min-width:0}
+.editor-list{gap:16px}
+.editor-row>button,.master-dialog .recover-row{display:flex;align-items:center;gap:12px}
+.editor-row img,.recover-row img{width:62px;height:62px;object-fit:cover;border-radius:6px;flex-shrink:0}
+.editor-moves{display:flex;gap:5px}
+.editor-moves button{flex:1;text-align:center;padding:9px 3px;font-size:14px}
+.master-dialog p{margin:0}
+@media(max-width:480px){.master-dialog header{gap:7px;padding:10px}.master-dialog h2{font-size:16px}.master-body{padding:12px}}

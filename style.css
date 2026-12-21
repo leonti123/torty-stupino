@@ -368,6 +368,7 @@ p{margin:0 0 1em}
 .gal button{border:0;padding:0;background:var(--blush);border-radius:18px;overflow:hidden;cursor:zoom-in;box-shadow:var(--shadow-s);transition:transform .2s}
 .gal button:hover{transform:translateY(-3px)}
 .gal img{aspect-ratio:3/4;object-fit:cover;width:100%}
+.gal img[src="img/symbol2027.jpg"]{object-fit:contain;background:var(--blush)}
 .gal .hid,.gal .flt{display:none}
 .more{margin:28px auto 0;display:flex}
 
