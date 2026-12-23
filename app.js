@@ -80,17 +80,17 @@ function calc() {
   $$('[name="dec"]').forEach(x => x.closest(".tg").classList.toggle("is-dis", plain || (bento && x.value !== "pic")));
   $("#insIn").closest(".opt").classList.toggle("is-dis", plain);
   const on = k => !plain && (!bento || k === "pic") && dec.has(k);
-  const lines = []; let min = 0, max = 0;
-  if (bento) { lines.push([`Бенто 650 г, ${f.n.toLowerCase()}`, rub(rates.bento)]); min = max = rates.bento; }
-  else if (big) lines.push([`Торт больше 3 кг, ${f.n.toLowerCase()}`, "по договорённости"]);
-  else { lines.push([`Торт ${tier.n}, ${f.n.toLowerCase()}`, rub(tier.p)]); min = max = tier.p; }
-  if (!plain && ins) lines.push([`Надпись «${ins.length > 18 ? ins.slice(0, 18) + "…" : ins}»`, "ваш текст"]);
-  const decNames = $$('[name="dec"]:checked').filter(x => on(x.value)).map(x => x.closest("label").textContent.trim().toLowerCase());
-  if (decNames.length) lines.push(["Декор: " + decNames.join(", "), "при обсуждении"]);
-  if (plain) lines.push(["Ровное покрытие под ваш декор", "входит"]);
-  lines.push([del ? "Доставка по Ступино" : "Самовывоз: ул. Чайковского, 23, подъезд 4", del ? rub(del) : "0 ₽"]); min += del; max += del;
+  const price = bento ? rates.bento : big ? null : tier.p;
+  const title = bento ? "Бенто 650 г" : big ? "Торт больше 3 кг" : "Торт " + tier.n;
+  const lines = [[title + ", " + f.n.toLowerCase(), price === null ? "" : rub(price)]];
+  if (!plain && ins) lines.push([`Надпись «${ins}»`, ""]);
+  const decor = $$('[name="dec"]:checked').filter(x => on(x.value)).map(x => x.closest("label").textContent.trim().toLowerCase()).join(", ");
+  if (decor) lines.push(["Декор: " + decor, ""]);
+  if (plain) lines.push(["Ровное покрытие без декора", ""]);
+  const delivery = cf.get.value !== "0";
+  lines.push(delivery ? ["Доставка по Ступино", rub(del)] : ["Самовывоз", ""]);
   $("#checkList").innerHTML = lines.map(([a, b]) => `<li><span>${esc(a)}</span><span>${esc(b)}</span></li>`).join("");
-  $("#sum").textContent = big && !bento ? "по договорённости" : min === max ? rub(min) : `${rub(min).replace(" ₽", "")}–${rub(max)}`;
+  $("#sum").textContent = price === null ? "по договорённости" : rub(price + del);
   /* the cake on the plate */
   const d = bento ? 46 : 52 + (w - 1) * 6.5;
   cake.style.setProperty("--d", d + "%");
@@ -105,17 +105,40 @@ function calc() {
   const wn = big ? "больше 3 кг" : tier.n;
   $("#plateW").textContent = bento ? "650 г, на 1–4 человека" : big ? "от 3 кг, ярусы по желанию" : `${wn}, примерно ${g} гостей`;
   $("#wVal").textContent = wn;
-  state = {fmt, w, wn: bento ? "650 г" : wn, f: f.n, ins, lines, sum: $("#sum").textContent, bento, plain};
+  state = {wn: bento ? "650 г" : wn, f: f.n, ins: plain ? "" : ins, price, decor, delivery, bento, plain};
 }
 cf.addEventListener("input", calc); cf.addEventListener("change", calc); calc();
 
+// The order already has separate fields for the filling, inscription and pickup.
+let estimate = null;
+function updateEstimate() {
+  const F = form.elements;
+  $("#calcLine").hidden = !estimate;
+  if (!estimate) {
+    F.calc.value = F.weight.value = "";
+    return;
+  }
+  const {wn, price, decor} = estimate;
+  const delivery = F.get.value === "delivery";
+  const items = [wn];
+  if (decor) items.push("Декор: " + decor);
+  if (delivery) items.push("Доставка " + rub(rates.delivery));
+  items.push(price === null ? "Цена по договорённости" : "Примерно " + rub(price + (delivery ? rates.delivery : 0)));
+  F.calc.value = items.join(" · ");
+  F.calc.style.height = "auto";
+  F.calc.style.height = F.calc.scrollHeight + 4 + "px";
+}
+
 $("#calcSend").addEventListener("click", () => {
-  const F = $("#form").elements;
-  F.what.value = state.bento ? "Бенто-торт" : state.plain ? "Торт без декора" : "Торт"; syncWhat();
+  const F = form.elements;
+  F.what.value = state.bento ? "Бенто-торт" : state.plain ? "Торт без декора" : "Торт";
+  syncWhat();
   F.filling.value = state.f; F.weight.value = state.wn;
-  if (state.ins && !state.plain) F.text.value = state.ins;
-  F.calc.value = state.lines.map(([a, b]) => `${a}: ${b}`).join("; ") + `; итого примерно ${state.sum}`;
-  $("#calcLine").hidden = false;
+  F.text.value = state.ins;
+  F.get.value = state.delivery ? "delivery" : "pickup";
+  syncGet();
+  estimate = state;
+  updateEstimate();
   $("#zakaz").scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
   setTimeout(() => F.name.focus({preventScroll: true}), 600);
 });
@@ -163,7 +186,12 @@ form.insertAdjacentHTML("beforeend", '<input type="hidden" name="weight">');
 const dateIn = form.elements.date, pad2 = n => String(n).padStart(2, "0");
 const ymd = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 dateIn.min = ymd(new Date());
-const syncGet = () => { const d = form.elements.get.value === "delivery"; $("#addrBox").hidden = !d; form.elements.address.required = d; };
+const syncGet = () => {
+  const d = form.elements.get.value === "delivery";
+  $("#addrBox").hidden = !d;
+  form.elements.address.required = d;
+  if (!d) form.elements.address.setCustomValidity("");
+};
 /* fillings only for cakes: a meringue roll has its own berries inside */
 const NO_FILL = ["Меренговый рулет"];
 /* a roll has no inscription either */
@@ -171,14 +199,11 @@ const NO_TEXT = ["Меренговый рулет"];
 const syncWhat = () => { const w = form.elements.what.value, off = NO_FILL.includes(w), noText = NO_TEXT.includes(w);
   const custom = w === "Вертикальный торт" || w === "Свадебный торт";
   $("#customPrice").hidden = !custom;
-  if (custom) {
-    form.elements.calc.value = "";
-    form.elements.weight.value = "";
-    $("#calcLine").hidden = true;
-  }
+  estimate = null;
+  updateEstimate();
   $("#fillBox").hidden = off; if (off) form.elements.filling.value = "";
   $("#textBox").hidden = noText; if (noText) form.elements.text.value = ""; };
-form.addEventListener("change", e => { if (e.target.name === "get") syncGet(); if (e.target.name === "what") syncWhat(); });
+form.addEventListener("change", e => { if (e.target.name === "get") { syncGet(); updateEstimate(); } if (e.target.name === "what") syncWhat(); });
 syncGet(); syncWhat();
 form.addEventListener("input", e => { if (e.target.setCustomValidity) e.target.setCustomValidity(""); sent.hidden = failed.hidden = true; $("#invalid").hidden = true; });
 /* old phones (Safari < 16, Chrome < 103) have no AbortSignal.timeout: build the timeout by hand */
@@ -196,7 +221,7 @@ form.addEventListener("submit", async e => {
   if (!f.agree.checked) f.agree.setCustomValidity("Отметьте согласие, чтобы отправить заявку.");
   const bad = [...form.elements].filter(el => el.willValidate && !el.checkValidity());
   if (bad.length) {
-    const LBL = {name: "имя", phone: "телефон", date: "дата", address: "адрес доставки", agree: "галочка согласия"};
+    const LBL = {name: "имя", phone: "телефон", date: "дата", time: "время", address: "адрес доставки", agree: "галочка согласия"};
     const names = bad.map(el => LBL[el.name] || el.name).filter((v, i, a) => a.indexOf(v) === i);
     $("#invalid").textContent = "Заявка ещё не отправлена. Заполните: " + names.join(", ") + ".";
     $("#invalid").hidden = false;
@@ -206,7 +231,7 @@ form.addEventListener("submit", async e => {
   $("#invalid").hidden = true;
   const comment = f.comment.value.trim().replace(/\s*\n\s*/g, "; ");
   const order = {a: "order", name: f.name.value.trim(), phone: f.phone.value.trim(), what: f.what.value, weight: f.weight.value, filling: f.filling.value,
-    text: f.text.value.trim(), date: f.date.value, time: f.time.value, get: f.get.value, address: f.address.value.trim(), remind: f.remind.value,
+    text: f.text.value.trim(), date: f.date.value, time: f.time.value, get: f.get.value, address: f.get.value === "delivery" ? f.address.value.trim() : "", remind: f.remind.value,
     contact: f.contact.value, comment, calc: f.calc.value, website: f.website.value};
   sendBtn.disabled = true; sendBtn.textContent = "Отправляем…"; sent.hidden = failed.hidden = true;
   try {
@@ -221,7 +246,7 @@ form.addEventListener("submit", async e => {
       if (res) lead.catch(() => {}); else res = await lead;
     }
     const remindMax = f.remind.value === "MAX";
-    form.reset(); syncGet(); syncWhat(); $("#calcLine").hidden = true;
+    form.reset(); syncGet(); syncWhat();
     $("#sentNo").textContent = res.id ? "№" + res.id : "";
     $("#sentBot").hidden = !(remindMax && res.link);
     if (res.link) $("#sentBotA").href = res.link;

@@ -202,7 +202,7 @@ document.addEventListener("click", function(e){
           <legend>Декор</legend>
           <p class="dec__note">Простой декор из наличия входит в цену. Стоимость дополнительных украшений обсудим отдельно.</p>
           <label class="tg"><input type="checkbox" name="dec" value="berries"><span>Свежие ягоды</span></label>
-          <label class="tg"><input type="checkbox" name="dec" value="pic"><span>Перенос фото на сахарную картинку</span></label>
+          <label class="tg"><input type="checkbox" name="dec" value="pic"><span>Сахарная картинка с фото</span></label>
           <label class="tg"><input type="checkbox" name="dec" value="balls"><span>Шоколадные шары</span></label>
           <label class="tg"><input type="checkbox" name="dec" value="topper"><span>Акриловый топпер</span></label>
           <label class="tg"><input type="checkbox" name="dec" value="name"><span>Именной топпер</span></label>
@@ -227,7 +227,7 @@ document.addEventListener("click", function(e){
         <p class="check__t">Чек торта</p>
         <ul id="checkList"></ul>
         <p class="check__sum"><span>Примерно</span><b id="sum">5 300 ₽</b></p>
-        <p class="check__note">В цену торта по весу входит простой декор из наличия. Вертикальные и свадебные торты рассчитываю отдельно. Чтобы узнать стоимость, выберите вид торта в форме заказа.</p>
+        <p class="check__note">Простой декор входит в цену. Дополнительные украшения, вертикальные и свадебные торты рассчитаю отдельно.</p>
         <button class="btn btn--berry btn--wide" type="button" id="calcSend">Отправить расчёт Наталье</button>
       </aside>
     </div>
@@ -448,7 +448,7 @@ document.addEventListener("click", function(e){
       <p id="customPrice" hidden>Стоимость рассчитаю индивидуально, когда обсудим вес и оформление.</p>
       <div class="form__row">
         <label>Дата<input name="date" type="date" required></label>
-        <label>Время<input name="time" type="time" step="900" placeholder="13:00"></label>
+        <label>Время<input name="time" type="time" step="60" placeholder="13:00"></label>
       </div>
       <fieldset class="how">
         <legend>Как получить</legend>
@@ -538,7 +538,7 @@ document.addEventListener("click", function(e){
 
 <script>document.write('<script src="data.js?t=' + Date.now() + '"><\/script>')</script>
 <script src="content.js?v=7"></script>
-<script src="app.js?v=12"></script>
+<script src="app.js?v=13"></script>
 <script type="module" src="master.js?v=10"></script>
 </body>
 </html>
