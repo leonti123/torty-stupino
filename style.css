@@ -303,9 +303,11 @@ p{margin:0 0 1em}
 .cake__balls i{position:absolute;width:7.5%;height:7.5%;left:46.25%;top:46.25%;border-radius:50%;background:radial-gradient(circle at 35% 30%,#f6e2a8,#c9a04e 45%,#7a5a1e)}
 .cake__balls i:nth-child(odd){background:radial-gradient(circle at 35% 30%,#a5776a,#5a2d22 50%,#2c130d)}
 .cake__pic{position:absolute;left:24%;top:24%;width:52%;height:52%;border-radius:50%;transition:opacity .3s;
-  background:url(img/hero-nadpis.jpg) center 40%/160% auto;box-shadow:0 0 0 4px #fff,0 2px 8px rgba(0,0,0,.15)}
+  background:url(img/hero-nadpis.jpg) 32% 100%/235% auto;box-shadow:0 0 0 4px #fff,0 2px 8px rgba(0,0,0,.15)}
 .cake__ins{position:absolute;left:14%;right:14%;top:50%;transform:translateY(-50%);margin:0;text-align:center;color:var(--berry);font-size:clamp(16px,2.1vw,26px);line-height:1.15;transition:top .3s;word-break:break-word}
-.cake.has-pic .cake__ins{top:84%;font-size:clamp(12px,1.3vw,16px)}
+.cake.has-pic .cake__ins{top:66%;left:17%;right:17%;text-wrap:balance}
+.cake.has-pic.with-text .cake__pic{left:34%;top:12%;width:32%;height:32%}
+.cake__ins{line-height:1.28;text-shadow:0 0 3px #fff}
 .cake__topper{position:absolute;left:50%;top:-8%;transform:translateX(-50%) rotate(-4deg);font-size:clamp(20px,2.4vw,30px);line-height:.95;color:#d8b25e;text-shadow:0 1px 0 #8a6a25,0 3px 6px rgba(0,0,0,.35);white-space:nowrap;text-align:center;transition:opacity .3s}
 .off{opacity:0;pointer-events:none}
 .plate__w{margin:18px 0 0;font-family:var(--hand);font-size:22px;color:#f7dce2}
@@ -561,9 +563,16 @@ dialog::backdrop{background:rgba(31,32,64,.6);backdrop-filter:blur(3px)}
   .wrap{padding:0 16px}
   .top__in{gap:10px;min-height:62px}
   .logo__mark{width:34px;height:34px}
-  .logo__txt b{font-size:19px}
+  .logo__txt b{font-size:clamp(16px,4.5vw,19px)}
+  .logo{gap:7px}
+  .logo__txt small{max-width:145px}
+  .logo__mark,.burger{flex-shrink:0}
   .logo__txt small{font-size:11.5px}
-  .top__cta{padding:9px 14px;font-size:14.5px}
+  .top__cta{padding:9px 11px;font-size:14.5px}
+  .hero__text{display:flex;flex-direction:column}
+  .hero__btns{order:1;margin:0 0 20px}
+  .hero__lead{order:2}
+  .chips{order:3}
   .hero__sign{font-size:20px}
   .hero__lead{font-size:16.5px}
   .hero__btns .btn{width:100%}
@@ -622,3 +631,30 @@ dialog::backdrop{background:rgba(31,32,64,.6);backdrop-filter:blur(3px)}
 .check li span:first-child{min-width:0;overflow-wrap:anywhere}
 #wRow{width:100%}
 .about__photo img{object-position:50% 30%}
+
+/* Order review */
+#form,#calcForm{scroll-margin-top:94px}
+.estimate{border:1px solid var(--line);border-radius:16px;background:var(--cream);padding:4px 16px 14px;font-size:15px;line-height:1.4}
+.estimate__head,#estimateItems>div{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.estimate__head{align-items:center;font-size:17px}
+#editCalc{font:500 14px var(--body);color:var(--berry);background:none;border:0;cursor:pointer;min-height:44px;padding:0;text-decoration:underline;text-underline-offset:3px}
+#estimateItems>div{padding:3px 0}
+#estimateItems span{overflow-wrap:anywhere}
+#estimateItems b{white-space:nowrap;font-weight:600}
+#estimateItems .estimate__total{border-top:1px dashed #d9b9c2;padding:10px 0 0;margin-top:8px;flex-wrap:wrap;gap:4px}
+.estimate__total b{font:400 23px/1.2 var(--disp);color:var(--berry)}
+#estimateItems .estimate__total b{white-space:normal}
+#decBox.single .tg{grid-column:1/-1}
+@media(max-width:640px){
+  #form,#calcForm{scroll-margin-top:74px}
+  .form__row:has([name=time]){grid-template-columns:1.2fr 1fr;gap:10px}
+  .form__row label,.form__row input{min-width:0}
+  .fl .form__row input:is([type=time],[type=date]){min-height:46px;padding:10px 8px}
+}
+
+@media(max-width:365px){
+  .logo__mark{display:none}
+  .top__in{gap:7px}
+  .top__cta{padding-inline:10px}
+  .form__row:has([name=time]){grid-template-columns:1fr}
+}

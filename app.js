@@ -36,11 +36,17 @@ $$("dialog .dlg__x").forEach(b => b.addEventListener("click", () => b.closest("d
 dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
 
 const WHAT = {bento: "Бенто-торт", roll: "Меренговый рулет", vert: "Вертикальный торт"};
+let cardComment = "";
+function clearCardComment() {
+  const comment = $("#form").elements.comment;
+  if (cardComment && comment.value.startsWith(cardComment)) comment.value = comment.value.slice(cardComment.length).trimStart();
+  cardComment = "";
+}
 function orderThis(name) {
   const sel = $("#form").elements.what;
   const opt = [...sel.options].find(o => o.text === (WHAT[name] || name));
   sel.value = opt ? opt.text : /бенто/i.test(name) ? "Бенто-торт" : "Торт"; sel.dispatchEvent(new Event("change", {bubbles: true}));
-  if (!opt) { const c = $("#form").elements.comment; if (!c.value.includes(name)) c.value = (name + ". " + c.value).trim(); }
+  if (!opt) { const c = $("#form").elements.comment; if (!c.value.includes(name)) { cardComment = name + "."; c.value = (cardComment + " " + c.value).trim(); } }
   $("#zakaz").scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
   setTimeout(() => $("#form").elements.name.focus({preventScroll: true}), 600);
 }
@@ -76,9 +82,16 @@ function calc() {
   const fmt = cf.fmt.value, w = big ? 4 : tier.w, f = FIL[+$("#fill").value], dec = new Set($$('[name="dec"]:checked').map(x => x.value));
   const del = +cf.get.value ? rates.delivery : 0, ins = $("#insIn").value.trim();
   const bento = fmt === "bento", plain = fmt === "plain";
-  $("#wBox").classList.toggle("is-dis", bento);
-  $$('[name="dec"]').forEach(x => x.closest(".tg").classList.toggle("is-dis", plain || (bento && x.value !== "pic")));
-  $("#insIn").closest(".opt").classList.toggle("is-dis", plain);
+  $("#wBox").hidden = bento;
+  $("#wBox").disabled = bento;
+  $("#decBox").hidden = plain;
+  $("#decBox").disabled = plain;
+  $$('[name="dec"]').forEach(x => {
+    x.disabled = bento && x.value !== "pic";
+    x.closest(".tg").hidden = x.disabled;
+  });
+  $("#insIn").closest(".opt").hidden = plain;
+  $("#decBox").classList.toggle("single", bento);
   const on = k => !plain && (!bento || k === "pic") && dec.has(k);
   const price = bento ? rates.bento : big ? null : tier.p;
   const title = bento ? "Бенто 650 г" : big ? "Торт больше 3 кг" : "Торт " + tier.n;
@@ -90,23 +103,38 @@ function calc() {
   const delivery = cf.get.value !== "0";
   lines.push(delivery ? ["Доставка по Ступино", rub(del)] : ["Самовывоз", ""]);
   $("#checkList").innerHTML = lines.map(([a, b]) => `<li><span>${esc(a)}</span><span>${esc(b)}</span></li>`).join("");
+  $(".check__sum span").hidden = price === null;
   $("#sum").textContent = price === null ? "по договорённости" : rub(price + del);
   /* the cake on the plate */
-  const d = bento ? 46 : 52 + (w - 1) * 6.5;
+  const d = bento ? 65 : 67 + (w - 1) * 5;
   cake.style.setProperty("--d", d + "%");
+  cake.classList.toggle("with-text", !plain && !!ins);
   cake.classList.toggle("is-plain", plain); cake.classList.toggle("is-bento", bento);
   $("#crown").classList.toggle("off", !on("berries"));
   $("#pic").classList.toggle("off", !on("pic")); cake.classList.toggle("has-pic", on("pic"));
   $("#balls").classList.toggle("off", !on("balls"));
   $("#topper").classList.toggle("off", !on("topper") && !on("name"));
   $("#ins").textContent = ins; $("#ins").classList.toggle("off", plain || !ins);
+  fitInscription();
   ring($("#balls"), 10, on("berries") ? 29 : 39);
   const g = Math.round(w * 1000 / 150);
   const wn = big ? "больше 3 кг" : tier.n;
   $("#plateW").textContent = bento ? "650 г, на 1–4 человека" : big ? "от 3 кг, ярусы по желанию" : `${wn}, примерно ${g} гостей`;
   $("#wVal").textContent = wn;
-  state = {wn: bento ? "650 г" : wn, f: f.n, ins: plain ? "" : ins, price, decor, delivery, bento, plain};
+  state = {fmt, wv, decorations: [...dec].filter(on), wn: bento ? "650 г" : wn, f: f.n, ins: plain ? "" : ins, price, decor, delivery, bento, plain};
 }
+// Keep the full inscription inside the icing, including on the smaller bento.
+function fitInscription() {
+  const label = $("#ins");
+  if (!label.textContent || label.classList.contains("off")) return;
+  const hasPhoto = cake.classList.contains("has-pic");
+  const limit = cake.clientWidth * (hasPhoto ? .35 : .49);
+  let size = Math.min(26, Math.round(cake.clientWidth * (hasPhoto ? .09 : .12)));
+  label.style.fontSize = size + "px";
+  while (size > 11 && label.offsetHeight > limit) label.style.fontSize = --size + "px";
+}
+if (window.ResizeObserver) new ResizeObserver(fitInscription).observe(cake);
+document.fonts?.ready.then(fitInscription);
 cf.addEventListener("input", calc); cf.addEventListener("change", calc); calc();
 
 // The order already has separate fields for the filling, inscription and pickup.
@@ -120,14 +148,36 @@ function updateEstimate() {
   }
   const {wn, price, decor} = estimate;
   const delivery = F.get.value === "delivery";
-  const items = [wn];
+  const total = price === null ? "По договорённости" : rub(price + (delivery ? rates.delivery : 0));
+  const rows = [[wn, delivery && price !== null ? rub(price) : ""]];
+  if (decor) rows.push(["Декор: " + decor, ""]);
+  if (delivery) rows.push(["Доставка", rub(rates.delivery)]);
+  $("#estimateItems").innerHTML = rows.map(([label, amount]) =>
+    `<div><span>${esc(label)}</span><b>${esc(amount)}</b></div>`).join("") +
+    `<div class="estimate__total"><span>${price === null ? "Цена" : "Примерно"}</span><b>${esc(total)}</b></div>`;
+  const items = [];
   if (decor) items.push("Декор: " + decor);
   if (delivery) items.push("Доставка " + rub(rates.delivery));
-  items.push(price === null ? "Цена по договорённости" : "Примерно " + rub(price + (delivery ? rates.delivery : 0)));
+  items.push(price === null ? "Цена по договорённости" : "Примерно " + total);
   F.calc.value = items.join(" · ");
-  F.calc.style.height = "auto";
-  F.calc.style.height = F.calc.scrollHeight + 4 + "px";
 }
+
+// Restore the last order even if the visitor has tried another combination since.
+const editCalc = $("#editCalc");
+editCalc.textContent = "Изменить";
+editCalc.addEventListener("click", () => {
+  if (!estimate) return;
+  const F = form.elements;
+  cf.fmt.value = estimate.fmt;
+  cf.w.value = estimate.wv;
+  cf.get.value = F.get.value === "delivery" ? cf.get[1].value : "0";
+  $$('[name="dec"]').forEach(x => x.checked = estimate.decorations.includes(x.value));
+  $("#fill").value = String(Math.max(0, FIL.findIndex(f => f.n === (F.filling.value || estimate.f))));
+  $("#insIn").value = F.text.value;
+  calc();
+  cf.scrollIntoView({block: "start"});
+  cf.querySelector('[name="fmt"]:checked').focus({preventScroll: true});
+});
 
 $("#calcSend").addEventListener("click", () => {
   const F = form.elements;
@@ -139,8 +189,8 @@ $("#calcSend").addEventListener("click", () => {
   syncGet();
   estimate = state;
   updateEstimate();
-  $("#zakaz").scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
-  setTimeout(() => F.name.focus({preventScroll: true}), 600);
+  form.scrollIntoView({block: "start"});
+  if (matchMedia("(pointer:fine)").matches) F.name.focus({preventScroll: true});
 });
 
 /* ---------- works gallery ---------- */
@@ -195,10 +245,11 @@ const syncGet = () => {
 /* fillings only for cakes: a meringue roll has its own berries inside */
 const NO_FILL = ["Меренговый рулет"];
 /* a roll has no inscription either */
-const NO_TEXT = ["Меренговый рулет"];
+const NO_TEXT = ["Меренговый рулет", "Торт без декора"];
 const syncWhat = () => { const w = form.elements.what.value, off = NO_FILL.includes(w), noText = NO_TEXT.includes(w);
   const custom = w === "Вертикальный торт" || w === "Свадебный торт";
   $("#customPrice").hidden = !custom;
+  clearCardComment();
   estimate = null;
   updateEstimate();
   $("#fillBox").hidden = off; if (off) form.elements.filling.value = "";

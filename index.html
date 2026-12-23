@@ -15,7 +15,7 @@
 <link rel="preload" href="fonts/yeseva-one-400-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/golos-text-400-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/bad-script-400-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=13">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 29C8 22 5 16 6 11c1-4 5-6 10-6s9 2 10 6c1 5-2 11-10 18z' fill='%23e23b4a'/%3E%3Cpath d='M11 5c2 2 8 2 10 0' stroke='%234f7b4e' stroke-width='3' fill='none'/%3E%3C/svg%3E">
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="stylesheet" href="master.css?v=3">
@@ -164,7 +164,7 @@ document.addEventListener("click", function(e){
   <div class="wrap">
     <div class="head head--light">
       <h2 id="calc-h">Соберите торт и узнайте примерную цену</h2>
-      <p>Выберите формат, вес, начинку и декор. Торт на тарелке меняется вместе с выбором, а справа видно цену торта по весу.</p>
+      <p>Выберите вес, начинку и украшения. Добавьте свою надпись и посмотрите, как она будет выглядеть на торте.</p>
     </div>
     <div class="calc__in">
       <div class="plate" aria-hidden="true">
@@ -213,7 +213,7 @@ document.addEventListener("click", function(e){
 
         <div class="opt">
           <label for="insIn">Надпись на торте</label>
-          <input type="text" id="insIn" maxlength="34" value="" placeholder="напишите свой текст" autocomplete="off">
+          <input type="text" id="insIn" maxlength="60" value="" placeholder="напишите свой текст" autocomplete="off">
         </div>
 
         <fieldset class="seg seg--sm">
@@ -224,11 +224,11 @@ document.addEventListener("click", function(e){
       </form>
 
       <aside class="check" aria-live="polite">
-        <p class="check__t">Чек торта</p>
+        <p class="check__t">Ваш торт</p>
         <ul id="checkList"></ul>
         <p class="check__sum"><span>Примерно</span><b id="sum">5 300 ₽</b></p>
-        <p class="check__note">Простой декор входит в цену. Дополнительные украшения, вертикальные и свадебные торты рассчитаю отдельно.</p>
-        <button class="btn btn--berry btn--wide" type="button" id="calcSend">Отправить расчёт Наталье</button>
+        <p class="check__note">Простой декор включён. Стоимость дополнительных украшений уточню при заказе.</p>
+        <button class="btn btn--berry btn--wide" type="button" id="calcSend">Перейти к заявке</button>
       </aside>
     </div>
   </div>
@@ -457,7 +457,11 @@ document.addEventListener("click", function(e){
       </fieldset>
       <label id="addrBox" hidden>Адрес доставки<input name="address" autocomplete="street-address" placeholder="улица, дом, подъезд, квартира"></label>
       <label id="textBox">Надпись на торте<input name="text" maxlength="60" placeholder="если нужна"></label>
-      <label class="calcline" id="calcLine" hidden>Расчёт из конструктора<textarea name="calc" rows="3" readonly></textarea></label>
+      <div class="estimate" id="calcLine" hidden>
+        <input type="hidden" name="calc">
+        <div class="estimate__head"><strong>Ваш расчёт</strong><button id="editCalc" type="button"></button></div>
+        <div id="estimateItems" aria-live="polite"></div>
+      </div>
       <fieldset class="how">
         <legend>Куда прислать напоминание накануне</legend>
         <label><input type="radio" name="remind" value="MAX" checked><span>В MAX</span></label>
@@ -538,7 +542,7 @@ document.addEventListener("click", function(e){
 
 <script>document.write('<script src="data.js?t=' + Date.now() + '"><\/script>')</script>
 <script src="content.js?v=7"></script>
-<script src="app.js?v=13"></script>
+<script src="app.js?v=14"></script>
 <script type="module" src="master.js?v=10"></script>
 </body>
 </html>
