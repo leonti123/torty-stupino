@@ -6,8 +6,8 @@
 <meta name="robots" content="noindex,nofollow">
 <title>Открытки с тортами · Урок и редактор</title>
 <link rel="icon" href="../favicon.svg" type="image/svg+xml" sizes="any">
-<link rel="stylesheet" href="style.css?v=2">
-<script defer src="cards.js?v=2"></script>
+<link rel="stylesheet" href="style.css?v=3">
+<script defer src="cards.js?v=3"></script>
 </head>
 <body>
 <main>
@@ -41,14 +41,20 @@
 <button data-bg="custom"><span>+</span>Свой</button>
 </div>
 <input id="own" type="file" accept="image/*" hidden>
+<button id="reuse" hidden>Вернуть свой фон</button>
 <p id="info" role="status"></p>
-<button id="retouch" hidden>Поправить края кистью</button>
+<div id="cutTools" hidden>
+<button id="retouch">Контур и кисть</button>
+<label id="lockLabel"><input type="checkbox" id="lock"> Закрепить торт</label>
+</div>
 <button id="next">Добавить надпись <span>→</span></button>
 </div>
 <div id="textPanel" hidden>
-<button id="finish">Готово</button><div id="fields"></div>
+<button id="finish">Готово</button>
+<p>Enter добавит строку в любом поле. Длинные фразы переносятся сами.</p>
+<p id="fit" hidden>Текст занял всю высоту. Сократите его, чтобы вернуть крупные буквы.</p><div id="fields"></div>
 <div class="inline"><button id="clear">Очистить текст</button><button id="undo">Вернуть текст</button></div>
-<p>Длинные фразы переносятся сами. Для своего переноса нажмите Enter в заголовке.</p>
+
 </div>
 </div>
 <footer>
@@ -65,17 +71,18 @@
 <p>Урок без звука. Пояснения на экране.</p>
 </dialog>
 <dialog id="brush" aria-labelledby="brushTitle">
-<h2 id="brushTitle">Поправьте края</h2>
-<p>Бледным показан исходник. Проведите по фото, чтобы вернуть детали или убрать лишнее.</p>
-<div id="board"><div id="work"><canvas id="mask"></canvas></div></div>
-<div class="tabs"><button id="restore">Вернуть</button><button id="erase">Стереть</button></div>
-<label>Размер кисти<input id="size" type="range" min="1" max="20" value="6"></label>
+<h2 id="brushTitle">Выделите торт</h2>
+<div class="tabs"><button id="outline">Контур</button><button id="restore">Вернуть</button><button id="erase">Стереть</button></div>
+<p id="guide"></p>
+<div id="board"><div id="work"><canvas id="mask"></canvas><svg id="path" aria-hidden="true"></svg></div></div>
+<div id="outlineTools" class="inline"><button id="backPoint">Убрать точку</button><button id="crop">Оставить внутри</button></div>
+<label id="brushSize">Размер кисти<input id="size" type="range" min="1" max="20" value="6"></label>
 <div class="inline"><button id="cancel">Отмена</button><button id="again">Начать заново</button><button id="apply">Готово</button></div>
 </dialog>
 <dialog id="lesson" aria-labelledby="name">
 <form method="dialog"><button aria-label="Закрыть" class="close">×</button></form>
 <h2 id="name">Своя серия открыток</h2>
-<p>Для начала откройте «Торт», выберите своё фото и нажмите «Цветы». Редактор сам отделит торт от фона. Проверьте декор и края подложки. Пропущенные детали можно вернуть кистью.</p>
+<p>Для начала откройте «Торт», выберите своё фото и нажмите «Цветы». Редактор сам отделит торт от фона. Проверьте декор и края подложки. Если границы не подошли, откройте «Контур и кисть». Расставьте точки вокруг торта с подложкой или без неё и нажмите «Оставить внутри». Кистью можно вернуть детали или стереть лишнее. Нажмите «Готово» и отметьте «Закрепить торт», чтобы случайно не сдвинуть его при смене фона.</p>
 <p>В «Надпись» впишите свой текст. Сохраните картинку. Выберите «Праздник», «Детали» или «Заказы», чтобы продолжить серию. Скачайте каждую открытку до закрытия страницы.</p>
 <h3>Если хочется другого фона</h3>
 <p>Скопируйте запрос в ГигаЧат. Поменяйте цветы или время года. Фото загружать туда не нужно.</p>

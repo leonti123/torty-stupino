@@ -53,8 +53,8 @@ const Cutout=(()=>{
 onmessage=async({data})=>{
   try{
     const {image,...box}=await Cutout(data);
-    const layer=image.transferToImageBitmap();
-    postMessage({image:layer,...box},[layer]);
+    const pixels=image.getContext('2d').getImageData(0,0,image.width,image.height);
+    postMessage({pixels,...box},[pixels.data.buffer]);
   }catch{postMessage({error:true})}
   finally{data.close()}
 };
