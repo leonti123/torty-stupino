@@ -264,7 +264,7 @@ function sync(){
   const bg=!index&&plain?'original':theme;
   buttons.forEach(el=>pressed(el,el.dataset.bg===bg));
   $('backTitle').textContent=index?'Фон для серии':'Выберите фон';
-  $('info').textContent=busy?'Отделяю торт от фона. При первом запуске нужно загрузить около 15 МБ.':
+  $('info').textContent=busy?'Отделяю торт от фона, это займёт до минуты. При первом запуске нужно загрузить около 15 МБ.':
     index?'Фон общий для серии. Текст у каждой открытки свой.':
     plain?'Выберите фон для автоматического вырезания или обведите торт вручную.':
     fixed()?'Торт закреплён. Меняйте фон кнопкой «Свой». Снимите отметку для правки контура.':
@@ -352,7 +352,7 @@ async function setBackground(name){
     try{
       const bitmap=await createImageBitmap(photo.image);
       if(id!==task){bitmap.close();return}
-      worker=new Worker('worker.js?v=3');
+      worker=new Worker('worker.js?v=4');
       const result=new Promise((ok,fail)=>{
         worker.onmessage=e=>e.data.error?fail():ok(e.data);
         worker.onerror=fail;
@@ -429,25 +429,26 @@ card.onpointermove=e=>{
 };
 card.onlostpointercapture=()=>drag=null;
 const mask=$('mask'),g=mask.getContext('2d',{willReadFrequently:true});
-let mode,painting=false,points=[];
+let mode,painting=false,points=[],strokes=[];
 function trace(){
   const path=$('path');
   path.setAttribute('viewBox','0 0 '+mask.width+' '+mask.height);
   const k=mask.width/350;
-  const shape=points.map(p=>p.x+','+p.y).join(' ');
-  path.innerHTML='<polygon points="'+shape+'" stroke="#fff" stroke-width="'+4*k+'" fill="#fff5"/>'+
+  const line=points.length>2?Mask.curve(points,3*k):points;
+  const shape=line.map(p=>p.x.toFixed(1)+','+p.y.toFixed(1)).join(' ');
+  path.innerHTML='<polygon points="'+shape+'" stroke="#fff" stroke-width="'+4*k+'" fill="none"/>'+
     '<polygon points="'+shape+'" stroke="#9c1641" stroke-width="'+2*k+'" fill="none"/>'+
-    points.map(p=>'<circle cx="'+p.x+'" cy="'+p.y+'" r="'+4*k+'" fill="#9c1641" stroke="white" stroke-width="'+k+'"/>').join('');
+    points.filter(p=>p.dot).map(p=>'<circle cx="'+p.x+'" cy="'+p.y+'" r="'+4*k+'" fill="#9c1641" stroke="white" stroke-width="'+k+'"/>').join('');
   $('backPoint').disabled=!points.length;
   $('crop').disabled=points.length<3;
   $('apply').disabled=(mode==='outline'&&!photo.cut&&!points.length)||(points.length>0&&points.length<3);
   $('erase').disabled=$('restore').disabled=!!points.length;
 }
 function tool(name){
-  mode=name;points=[];trace();
+  mode=name;points=[];strokes=[];trace();
   for(const id of ['outline','erase','restore'])pressed($(id),name===id);
   $('guide').textContent=name==='outline'?
-    'Ставьте точки по краю торта, с подложкой или без неё. Последнюю точку редактор соединит с первой.':
+    'Обведите торт пальцем или мышкой, можно ставить точки. Ведите примерно по краю, линия сама прижмётся к торту.':
     name==='erase'?'Проведите по лишним участкам. Бледный фон на открытку не попадёт.':
     'Проведите по бледным участкам, чтобы вернуть пропущенные детали.';
   $('outlineTools').hidden=name!=='outline';
@@ -455,18 +456,30 @@ function tool(name){
   $('work').classList.toggle('tracing',name==='outline');
 }
 for(const id of ['erase','restore','outline'])$(id).onclick=()=>tool(id);
-$('backPoint').onclick=()=>{points.pop();trace()};
+$('backPoint').onclick=()=>{points.length=strokes.pop()||0;trace()};
+// The rough line becomes smooth and moves to the nearest photo edge.
+function outline(){
+  if(!$('snap').checked)return Mask.curve(points,mask.width/500);
+  const xs=points.map(p=>p.x),ys=points.map(p=>p.y);
+  const span=Math.max(Math.max(...xs)-Math.min(...xs),Math.max(...ys)-Math.min(...ys),1);
+  const k=Math.min(1,640/span),w=Math.round(mask.width*k),h=Math.round(mask.height*k);
+  const view=layer(w,h).getContext('2d',{willReadFrequently:true});
+  view.imageSmoothingQuality='high';view.drawImage(photo.image,0,0,w,h);
+  let line=Mask.curve(points.map(p=>({x:p.x*k,y:p.y*k})),2);
+  if(points.some(p=>!p.dot))line=Mask.smooth(line,9);
+  return Mask.snap(line,view.getImageData(0,0,w,h).data,w,h,36).map(p=>({x:p.x/k,y:p.y/k}));
+}
 function crop(){
   if(points.length<3)return;
   g.clearRect(0,0,mask.width,mask.height);
   g.save();g.beginPath();
-  points.forEach(({x,y})=>g.lineTo(x,y));
+  outline().forEach(({x,y})=>g.lineTo(x,y));
   g.closePath();g.clip();g.drawImage(photo.image,0,0,mask.width,mask.height);
   g.restore();tool('restore');
 }
 $('crop').onclick=crop;
 function resetBrush(){
-  const originalView=layer(450,Math.round(450*photo.image.height/photo.image.width));
+  const wide=Math.min(1100,photo.image.width),originalView=layer(wide,Math.round(wide*photo.image.height/photo.image.width));
   originalView.getContext('2d').drawImage(photo.image,0,0,originalView.width,originalView.height);
   $('work').style.setProperty('--source','url('+originalView.toDataURL('image/jpeg')+')');
   const source=photo.cut?.image||photo.image;
@@ -498,7 +511,12 @@ $('apply').onclick=()=>{
 };
 function strokeMask(e){
   const r=mask.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*mask.width,y=(e.clientY-r.top)/r.height*mask.height;
-  if(mode==='outline'){points.push({x,y});trace();return}
+  if(mode==='outline'){
+    const last=points.at(-1),first=painting===true;
+    if(!first&&last&&Math.hypot(x-last.x,y-last.y)<mask.width*.03)return;
+    if(first){if(last&&Math.hypot(x-last.x,y-last.y)<mask.width*.01)return;strokes.push(points.length)}
+    points.push({x,y,dot:first});painting={x,y};trace();return;
+  }
   const radius=Math.min(mask.width,mask.height)*$('size').value/200;
   const from=painting===true?{x,y}:painting;
   const steps=Math.max(1,Math.ceil(Math.hypot(x-from.x,y-from.y)/(radius*.4)));
@@ -514,7 +532,6 @@ function strokeMask(e){
 }
 mask.onpointerdown=e=>{
   if(!e.isPrimary)return;
-  if(mode==='outline'){strokeMask(e);return}
   mask.setPointerCapture(e.pointerId);painting=true;strokeMask(e);
 };
 mask.onpointermove=e=>{if(painting)strokeMask(e)};
