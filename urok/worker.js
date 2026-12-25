@@ -1,6 +1,6 @@
 'use strict';
 // The user's pixels stay in this tab. The network supplies only static model files.
-importScripts('mask.js?v=4');
+importScripts('mask.js?v=5');
 const Cutout=(()=>{
   let session;
   const size=320,count=size*size;

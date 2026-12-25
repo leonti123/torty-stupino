@@ -10,7 +10,7 @@ const template = [
 const defaults=template.map(t=>t[2].slice()),undo=[];
 const load=src=>Object.assign(new Image(),{src});
 const original=load('../img/g01.jpg'), berry=load('assets/berry.png'), flowers=load('assets/flowers.jpg');
-const settings=image=>({image,zoom:100,top:50,left:50,light:85});
+const settings=image=>({image,zoom:100,top:50,left:50,light:85,glow:85});
 const example=()=>({...settings(original),cut:{image:berry,x:108,y:255,w:517.5,h:705}});
 let photo=example(),custom=settings(null),theme='spring',plain=false;
 let index=0,loaded=false,busy=false,worker,task=0;
@@ -18,6 +18,14 @@ const isolated=()=>!plain&&photo.cut;
 const current=()=>index?custom:plain?(photo.raw??=settings(photo.image)):photo;
 const fixed=()=>!index&&isolated()&&photo.locked;
 const ranges=['zoom','top','left','light'];
+// The cake card has its own light strip, so other cards never change it.
+const strip=()=>!index&&!plain&&theme==='custom'&&!!custom.image;
+const getRange=key=>key==='light'&&strip()?custom.glow:current()[key];
+function setRange(key,value){
+  if(key==='light'&&strip())custom.glow=value;
+  else current()[key]=value;
+}
+const showRanges=()=>ranges.forEach(key=>$(key).value=getRange(key));
 // Keep independent, bounded pixel buffers when Android suspends the tab
 // for a file picker. Neither layer depends on a revoked blob URL or a GPU bitmap.
 function copyImage(source){
@@ -169,7 +177,7 @@ function backdrop(n,offset=0){
   ink=dark?'#fff5dc':'#5f1328';
   if(raw||theme==='custom'){
     const source=raw?(photo.raw??=settings(photo.image)):custom;
-    cover(source);ctx.save();ctx.globalAlpha=source.light/100;
+    cover(source);ctx.save();ctx.globalAlpha=(n||raw?source.light:source.glow)/100;
     const fade=540+offset;
     ctx.fillStyle=n?'#fff4e8bf':gradient(0,0,0,fade,['#fff3eb','#fff3ebfa','#fff3ebd9','#fff3eb00']);
     ctx.fillRect(0,0,1200,n?1200:fade);ctx.restore();
@@ -249,15 +257,17 @@ function sync(){
   const p=current(),canMove=!busy&&!fixed()&&(!index||theme==='custom');
   $('choose').textContent=index?'Выбрать свой фон':'Выбрать фото торта';
   $('options').hidden=!!index&&theme!=='custom';
-  $('adjust').hidden=!canMove;
-  $('sliders').hidden=!canMove||$('adjust').getAttribute('aria-expanded')!=='true';
+  const canTune=canMove||(!busy&&strip());
+  $('adjust').hidden=!canTune;
+  $('sliders').hidden=!canTune||$('adjust').getAttribute('aria-expanded')!=='true';
   $('reset').hidden=!index&&photo.image===original&&plain===false&&photo.zoom===100&&photo.cut?.image===berry;
   $('cutTools').hidden=!!index||busy;
   $('reuse').hidden=!custom.image||((index||!plain)&&theme==='custom');
   $('lockLabel').hidden=!isolated()&&!photo.locked;
   $('lock').checked=!!photo.locked;
   $('retouch').disabled=!!photo.locked;
-  $('lightLabel').hidden=!index&&!plain;
+  $('lightLabel').hidden=!index&&!plain&&!strip();
+  for(const key of ['zoom','top','left'])$(key).parentElement.hidden=!canMove;
   $('zoom').min=!index&&isolated()?45:100;
   card.classList.toggle('drag',canMove);
   buttons[0].hidden=!!index;
@@ -270,7 +280,7 @@ function sync(){
     fixed()?'Торт закреплён. Меняйте фон кнопкой «Свой». Снимите отметку для правки контура.':
     'Двигайте торт пальцем. Для замены фона нажмите «Свой».';
   $('save').disabled=!loaded||busy;
-  ranges.forEach(key=>$(key).value=p[key]);
+  showRanges();
   draw();
 }
 function editText(on){
@@ -320,7 +330,7 @@ $('adjust').onclick=()=>{
   $('sliders').hidden=!$('sliders').hidden;
   $('adjust').setAttribute('aria-expanded',String(!$('sliders').hidden));
 };
-ranges.forEach(key=>$(key).oninput=()=>{current()[key]=+$(key).value;draw()});
+ranges.forEach(key=>$(key).oninput=()=>{setRange(key,+$(key).value);draw()});
 function cancel(){
   task++;worker?.terminate();worker=null;busy=false;
 }
@@ -352,7 +362,7 @@ async function setBackground(name){
     try{
       const bitmap=await createImageBitmap(photo.image);
       if(id!==task){bitmap.close();return}
-      worker=new Worker('worker.js?v=4');
+      worker=new Worker('worker.js?v=5');
       const result=new Promise((ok,fail)=>{
         worker.onmessage=e=>e.data.error?fail():ok(e.data);
         worker.onerror=fail;
@@ -425,7 +435,7 @@ card.onpointermove=e=>{
     if(drag.w>1)p.left=clamp(drag.left-100*dx/drag.w);
     if(drag.h>1)p.top=clamp(drag.top-100*dy/drag.h);
   }
-  ranges.forEach(key=>$(key).value=p[key]);draw();
+  showRanges();draw();
 };
 card.onlostpointercapture=()=>drag=null;
 const mask=$('mask'),g=mask.getContext('2d',{willReadFrequently:true});
