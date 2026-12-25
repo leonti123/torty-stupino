@@ -11,11 +11,16 @@ const defaults=template.map(t=>t[2].slice()),undo=[];
 const load=src=>Object.assign(new Image(),{src});
 const original=load('../img/g01.jpg'), berry=load('assets/berry.png'), flowers=load('assets/flowers.jpg');
 const settings=image=>({image,zoom:100,top:50,left:50,light:85,glow:85});
+// The untouched photo may be smaller than the card. A tall one starts whole,
+// below the title, instead of being cropped to a square.
+const whole=image=>100*Math.min(image.width,image.height)/Math.max(image.width,image.height);
+const least=image=>Math.floor(whole(image)*.6);
+const rawSettings=image=>({...settings(image),...(image.height>image.width*1.15?{zoom:Math.round(whole(image)*.8),top:100}:{top:34})});
 const example=()=>({...settings(original),cut:{image:berry,x:108,y:255,w:517.5,h:705}});
 let photo=example(),custom=settings(null),theme='spring',plain=false;
 let index=0,loaded=false,busy=false,worker,task=0;
 const isolated=()=>!plain&&photo.cut;
-const current=()=>index?custom:plain?(photo.raw??=settings(photo.image)):photo;
+const current=()=>index?custom:plain?(photo.raw??=rawSettings(photo.image)):photo;
 const fixed=()=>!index&&isolated()&&photo.locked;
 const ranges=['zoom','top','left','light'];
 // The cake card has its own light strip, so other cards never change it.
@@ -168,15 +173,52 @@ function cover(p){
   const {image,zoom,top,left}=p;
   const scale=Math.max(1200/image.width,1200/image.height)*zoom/100;
   const w=image.width*scale,h=image.height*scale;
+  const x=(1200-w)*left/100,y=(1200-h)*top/100;
   ctx.fillStyle='#ffede5';ctx.fillRect(0,0,1200,1200);
-  ctx.drawImage(image,(1200-w)*left/100,(1200-h)*top/100,w,h);
+  if(w>1199&&h>1199){ctx.drawImage(image,x,y,w,h);return}
+  // Free margins continue the photo softly, its border melts into them.
+  const soft=haze(image),n=soft.height;
+  ctx.drawImage(soft,0,y,1200,h);
+  if(y>0)ctx.drawImage(soft,0,0,n,1,0,0,1200,y+1);
+  if(y+h<1200)ctx.drawImage(soft,0,n-1,n,1,0,y+h-1,1200,1201-y-h);
+  const sheet=layer(1200,1200),g=sheet.getContext('2d');
+  g.imageSmoothingQuality='high';g.drawImage(image,x,y,w,h);
+  g.globalCompositeOperation='destination-in';
+  const melt=(x1,y1,x2,y2,size)=>{
+    const fade=g.createLinearGradient(x1,y1,x2,y2),edge=Math.min(.3,70/size);
+    fade.addColorStop(0,'transparent');fade.addColorStop(edge,'black');
+    fade.addColorStop(1-edge,'black');fade.addColorStop(1,'transparent');
+    g.fillStyle=fade;g.fillRect(0,0,1200,1200);
+  };
+  if(w<1199)melt(x,0,x+w,0,w);
+  if(h<1199){
+    // A side lying on the card border stays sharp.
+    melt(0,y-(y<1?70:0),0,y+h+(y+h>1199?70:0),h);
+  }
+  ctx.drawImage(sheet,0,0);
+}
+const hazes=new WeakMap();
+function haze(image){
+  let soft=hazes.get(image);
+  if(soft)return soft;
+  // Stretch the outer strips of the photo, so the cake is not repeated.
+  const small=layer(48,48),s=small.getContext('2d'),W=image.width,H=image.height,e=Math.max(1,W*.05);
+  s.imageSmoothingQuality='high';
+  s.drawImage(image,0,0,e,H,0,0,24,48);s.drawImage(image,W-e,0,e,H,24,0,24,48);
+  soft=small;
+  for(const size of [24,10,20,40,100,400]){
+    const next=layer(size,size),n=next.getContext('2d');
+    n.imageSmoothingQuality='high';n.drawImage(soft,0,0,size,size);soft=next;
+  }
+  hazes.set(image,soft);
+  return soft;
 }
 function backdrop(n,offset=0){
   const raw=!n&&plain;
   const dark=!raw&&theme==='berry';
   ink=dark?'#fff5dc':'#5f1328';
   if(raw||theme==='custom'){
-    const source=raw?(photo.raw??=settings(photo.image)):custom;
+    const source=raw?(photo.raw??=rawSettings(photo.image)):custom;
     cover(source);ctx.save();ctx.globalAlpha=(n||raw?source.light:source.glow)/100;
     const fade=540+offset;
     ctx.fillStyle=n?'#fff4e8bf':gradient(0,0,0,fade,['#fff3eb','#fff3ebfa','#fff3ebd9','#fff3eb00']);
@@ -268,7 +310,7 @@ function sync(){
   $('retouch').disabled=!!photo.locked;
   $('lightLabel').hidden=!index&&!plain&&!strip();
   for(const key of ['zoom','top','left'])$(key).parentElement.hidden=!canMove;
-  $('zoom').min=!index&&isolated()?45:100;
+  $('zoom').min=index?100:isolated()?45:least(p.image);
   card.classList.toggle('drag',canMove);
   buttons[0].hidden=!!index;
   const bg=!index&&plain?'original':theme;
@@ -276,7 +318,7 @@ function sync(){
   $('backTitle').textContent=index?'Фон для серии':'Выберите фон';
   $('info').textContent=busy?'Отделяю торт от фона, это займёт до минуты. При первом запуске нужно загрузить около 15 МБ.':
     index?'Фон общий для серии. Текст у каждой открытки свой.':
-    plain?'Выберите фон для автоматического вырезания или обведите торт вручную.':
+    plain?'Размер фото меняется в «Настроить фото». Чтобы вырезать торт, выберите фон или обведите его вручную.':
     fixed()?'Торт закреплён. Меняйте фон кнопкой «Свой». Снимите отметку для правки контура.':
     'Двигайте торт пальцем. Для замены фона нажмите «Свой».';
   $('save').disabled=!loaded||busy;
@@ -362,11 +404,11 @@ async function setBackground(name){
     try{
       const bitmap=await createImageBitmap(photo.image);
       if(id!==task){bitmap.close();return}
-      worker=new Worker('worker.js?v=5');
+      worker=new Worker('worker.js?v=6');
       const result=new Promise((ok,fail)=>{
         worker.onmessage=e=>e.data.error?fail():ok(e.data);
         worker.onerror=fail;
-        timer=setTimeout(fail,90000);
+        timer=setTimeout(fail,150000);
       });
       worker.postMessage(bitmap,[bitmap]);
       const cut=await result;
@@ -406,8 +448,8 @@ async function pick(input,background){
     }
     else{
       const keepBackground=!plain&&theme==='custom';
-      photo=settings(copyImage(im));photo.raw=settings(photo.image);
-      photo.raw.top=34;plain=true;setIcon(photo.image);
+      photo=settings(copyImage(im));photo.raw=rawSettings(photo.image);
+      plain=true;setIcon(photo.image);
       if(keepBackground)await setBackground('custom');
       else updatePreviews();
     }
@@ -432,8 +474,8 @@ card.onpointermove=e=>{
     p.left=clamp(drag.left+dx*1200/11/card.clientWidth);
     p.top=clamp(drag.top+dy*1200/11/card.clientWidth);
   }else{
-    if(drag.w>1)p.left=clamp(drag.left-100*dx/drag.w);
-    if(drag.h>1)p.top=clamp(drag.top-100*dy/drag.h);
+    if(Math.abs(drag.w)>1)p.left=clamp(drag.left-100*dx/drag.w);
+    if(Math.abs(drag.h)>1)p.top=clamp(drag.top-100*dy/drag.h);
   }
   showRanges();draw();
 };
