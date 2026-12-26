@@ -1,0 +1,365 @@
+import {save,unlock,snapshot,restore} from './vault.js'
+import {round,amt,cost,totals,groceries,parse} from './math.js'
+import {styles,palettes,predict,sketch} from './design.js'
+const $=(s,root=document)=>root.querySelector(s),all=(s,root=document)=>[...root.querySelectorAll(s)]
+const app=$('#app'),sheet=$('#sheet'),extra=$('#extra')
+for(const dlg of [sheet,extra])dlg.addEventListener('close',()=>{if(!dlg.open){if(dlg.contains(alertNode))document.body.append(alertNode);dlg.replaceChildren()}})
+const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const btn=(id,label,cls='')=>`<button type="button" id="${id}" class="${cls}">${label}</button>`
+const uid=()=>crypto.randomUUID()
+const fmt=n=>round(n).toLocaleString('ru-RU'), rub=n=>fmt(n)+' ₽'
+const pad=n=>String(n).padStart(2,'0'),iso=d=>[d.getFullYear(),pad(d.getMonth()+1),pad(d.getDate())].join('-')
+const today=iso(new Date())
+const dateLabel=s=>new Date(s+'T12:00').toLocaleDateString('ru-RU',{day:'numeric',month:'short',weekday:'short'})
+let db,tab='Заказы',month=today.slice(0,7),day='',noticeTimer,writing=false
+const statuses=['Новый','Подтверждён','В работе','Готов','Выдан','Отменён']
+const brand='<div class="brand"><img src="../favicon.svg" width="38" height="38" alt="">Наталья Борисова</div>'
+function notice(text){
+  const node=$('#message');node.textContent=text
+  if(node.showPopover){if(!node.matches(':popover-open'))node.showPopover()}
+  else{(extra.open?extra:sheet.open?sheet:document.body).append(node);node.hidden=false}
+  clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>node.hidePopover?node.hidePopover():node.hidden=true,4800)
+}
+const alertNode=$('#message')
+alertNode.popover='manual'
+if(!alertNode.showPopover)alertNode.hidden=true
+function download(data,name){
+  const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=name;a.click()
+  setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+}
+function backup(){
+  if(!snapshot())return notice('В блокноте пока нет записей')
+  download(new Blob([snapshot()],{type:'application/json'}),'Торты-'+iso(new Date())+'.json')
+}
+function gate(){
+  app.innerHTML=`<section class="gate"><div class="cover"><img src="../img/g39.jpg" alt="Розовый торт с короной"></div>
+    <form id="open">${brand}<h1>Моя кондитерская</h1>
+    <p>Планируйте заказы, считайте прибыль и подбирайте дизайн торта по описанию.</p>
+    <label>Пароль режима мастера<input id="pass" type="password" required autocomplete="current-password"></label>
+    <button class="primary">Открыть блокнот</button>
+    <div role="alert"></div>
+    <small>Ваши записи зашифрованы. С тем же паролем их можно открыть на телефоне и компьютере.</small></form></section>`
+  $('#open').onsubmit=async e=>{
+    e.preventDefault()
+    const b=$('#open button')
+    b.disabled=true;b.textContent='Открываю…'
+    try{db=await unlock($('#pass').value)}
+    catch(err){
+      $('[role=alert]').textContent=err.name==='Error'?err.message:'Не удалось открыть блокнот. Проверьте соединение.'
+      b.disabled=false;b.textContent='Открыть блокнот';return
+    }
+    $('#pass').value=''
+    home()
+  }
+}
+async function commit(change,after){
+  if(writing)return
+  writing=true
+  const submit=$('.actions .primary',extra.open?extra:sheet);if(submit)submit.disabled=true
+  try{
+    const next=structuredClone(db);change(next);await save(next);db=next
+  }catch(err){
+    notice(err.name==='QuotaExceededError'?'Нет места. Скачайте копию и освободите место.':err.message);return
+  }finally{writing=false;if(submit)submit.disabled=false}
+  after();notice('Сохранено на сервере')
+}
+const put=(db,key,item)=>db[key]=[item,...db[key].filter(x=>x.id!==item.id)]
+const person=id=>db.people.find(p=>p.id===id)
+const signup=(v,a)=>a.map(([key,label])=>`<option value="${esc(key)}" ${String(v)===String(key)?'selected':''}>${esc(label)}</option>`).join('')
+const options=(v,a)=>signup(v,a.map(x=>[x,x]))
+const field=(key,label,value,props='')=>`<label>${label}<input name="${key}" value="${esc(value)}" ${props}></label>`
+const num=(k,l,v,props='')=>field(k,l,v,'type="number" step="0.01" max="99999999" inputmode="decimal" placeholder="0" '+(props.includes('min=')?'':'min="0" ')+props)
+const memo=(k,l,v)=>`<label>${l}<textarea name="${k}" rows="2" maxlength="3000">${esc(v)}</textarea></label>`
+function home(){
+  app.innerHTML=`<header>${brand}<nav>${['Заказы','Заказчики','Рецепты','Покупки'].map(n=>btn(n,n,n===tab?'active':'')).join('')}</nav>${btn('lock','Выйти','link')}</header>
+    <main></main><footer><small>Чтобы увидеть изменения с другого устройства, войдите заново.</small>${btn('copy','Скачать копию','link')}<label class="link">Восстановить<input type="file" accept=".json" hidden id="load"></label></footer>`
+  $('nav').onclick=e=>{if(e.target.id){tab=e.target.id;day='';home()}}
+  $('#lock').onclick=()=>{app.replaceChildren();location.reload()}
+  $('#copy').onclick=backup
+  $('#load').onchange=async e=>{
+    const f=e.target.files[0];if(!f)return
+    if(!confirm('Заменить все записи копией? Сначала скачается текущая версия.'))return
+    backup()
+    extra.innerHTML=`<form><h2>Восстановить копию</h2>${field('pwd','Пароль от файла','','type="password" required autocomplete="off"')}<button class="primary">Открыть</button>${btn('stop','Отмена')}</form>`
+    extra.showModal();$('#stop').onclick=()=>extra.close()
+    $('form',extra).onsubmit=async ev=>{
+      ev.preventDefault()
+      try{db=await restore(ev.target.elements.pwd.value,await f.text())}
+      catch{notice('Не удалось прочитать файл. Проверьте пароль.');return}
+      extra.close();extra.innerHTML='';home();notice('Копия восстановлена')
+    }
+  }
+  if(tab==='Заказы'||tab==='Покупки')agenda()
+  else directory()
+}
+function agenda(){
+  const shop=tab==='Покупки'
+  const first=new Date(month+'-01T12:00'),year=first.getFullYear(),m=first.getMonth()
+  const dates=new Date(year,m+1,0).getDate(),offset=(first.getDay()+6)%7
+  const list=db.orders.filter(o=>o.date.startsWith(month)).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))
+  const selected=list.filter(o=>!day||o.date===day)
+  const active=selected.filter(o=>o.status!=='Отменён')
+  const sum=fn=>rub(active.reduce((s,o)=>s+fn(o),0))
+  const groceriesList=groceries(active.filter(o=>o.status!=='Выдан'))
+  $('main').innerHTML=`<div class="heading"><h1>${tab}</h1>${btn('add','+ Заказ','primary')}</div>
+  <div class="layout"><aside>
+    <div class="month">${btn('prev','‹')}<strong>${first.toLocaleDateString('ru-RU',{month:'long',year:'numeric'}).replace(' г.','')}</strong>${btn('next','›')}</div>
+    <div class="cal">${'Пн Вт Ср Чт Пт Сб Вс'.split(' ').map(x=>'<small>'+x+'</small>').join('')}${'<i></i>'.repeat(offset)}
+    ${Array.from({length:dates},(_,i)=>{
+      const key=month+'-'+pad(i+1)
+      return `<button class="${day===key?'active':''} ${today===key?'now':''} ${list.some(o=>o.date===key&&o.status!=='Отменён')?'marked':''}" data-date="${key}">${i+1}</button>`
+    }).join('')}</div>
+    <div class="line">${btn('today','Сегодня','link')}${btn('month','Весь месяц',day?'link':'active')}</div>
+  </aside><section>
+  <h2>${day?dateLabel(day):'За весь месяц'} · ${selected.length}</h2>
+  ${shop?`<p>Для всех заказов до выдачи. Одинаковые продукты в одних единицах складываются.</p>
+    <div class="paper">${groceriesList.map(r=>`<label class="grocery"><input type="checkbox">${esc(r.name)}<b>${fmt(r.qty)} ${esc(r.unit)}</b></label>`).join('')||'Добавьте продукты в расчёт заказа.'}</div>
+    ${groceriesList.length?btn('list','Скачать список'):''}`:
+    `<div class="summary">${[['Сумма',sum(o=>amt(o.price))],['Затраты',sum(o=>totals(o).total)],['Прибыль',sum(o=>totals(o).profit)]].map(([l,v])=>`<div>${l}<b>${v}</b></div>`).join('')}</div>
+    <small>План по всем заказам без отменённых. Учтены только указанные расходы.</small>
+    ${selected.length?selected.map(o=>`<button class="order" data-order="${esc(o.id)}"><span>${dateLabel(o.date)}<small>${esc(o.time)}</small></span><span>${esc(o.title)}<small>${esc(person(o.client)?.name)} · ${esc(o.status)}</small></span><span>${rub(amt(o.price))}<small>Осталось ${rub(totals(o).left)}</small></span></button>`).join(''):`<div class="empty"><img src="../img/g02.jpg" alt=""><div><h3>Здесь пока нет заказов</h3><p>Выберите день и добавьте торт. В карточке можно рассчитать расходы и подобрать дизайн.</p>${btn('first','Создать заказ','link')}</div></div>`}`}
+    </section></div>`
+  const choose=v=>{day=v;if(v)month=v.slice(0,7);agenda()}
+  for(const [id,n] of [['prev',-1],['next',1]])$('#'+id).onclick=()=>{month=iso(new Date(year,m+n,1)).slice(0,7);choose('')}
+  $('#today').onclick=()=>choose(iso(new Date()));$('#month').onclick=()=>choose('')
+  all('[data-date]').forEach(b=>b.onclick=()=>choose(b.dataset.date===day?'':b.dataset.date))
+  $('#add').onclick=()=>order()
+  if($('#first'))$('#first').onclick=()=>order()
+  all('[data-order]').forEach(b=>b.onclick=()=>order(db.orders.find(o=>o.id===b.dataset.order)))
+  if($('#list'))$('#list').onclick=()=>download(new Blob([groceriesList.map(r=>r.name+' — '+fmt(r.qty)+' '+r.unit).join('\n')],{type:'text/plain;charset=utf-8'}),'Покупки-'+(day||month)+'.txt')
+}
+function directory(){
+  const clients=tab==='Заказчики',key=clients?'people':'recipes'
+  $('main').innerHTML=`<div class="heading"><h1>${tab}</h1>${btn('new',clients?'+ Заказчик':'+ Рецепт','primary')}</div>
+    <input id="search" type="search" placeholder="${clients?'Имя или телефон':'Название рецепта'}"><section class="paper" id="results"></section>`
+  $('#new').onclick=()=>clients?client():recipe()
+  const update=()=>{
+    const match=db[key].filter(x=>(x.name+' '+(x.phone||'')).toLowerCase().includes($('#search').value.toLowerCase()))
+    $('#results').innerHTML=match.map((x,i)=>`<button class="entry" data-index="${i}"><strong>${esc(x.name)}</strong><small>${clients?esc(x.phone)+' · Заказов '+db.orders.filter(o=>o.client===x.id).length:fmt(amt(x.weight))+' кг · '+rub(totals(x).total)}</small><b>›</b></button>`).join('')||'Здесь пока нет записей'
+    all('[data-index]').forEach(b=>b.onclick=()=>clients?client(match[b.dataset.index]):recipe(match[b.dataset.index]))
+  }
+  $('#search').oninput=update;update()
+}
+function modal(node,title,body,saveTitle,remove){
+  node.innerHTML=`<form autocomplete="off"><div class="heading"><h2>${title}</h2>${btn('cancel','Закрыть','link')}</div>
+    ${body}<div class="actions">${remove?btn('del','Удалить','danger'):''}<button class="primary">${saveTitle}</button></div></form>`
+  const close=()=>{if(writing)return;if(!node.dataset.dirty||confirm('Закрыть без сохранения?'))node.close()}
+  node.dataset.dirty='';node.oninput=()=>node.dataset.dirty='1'
+  node.oncancel=e=>{e.preventDefault();close()}
+  $('#cancel',node).onclick=close
+  if(remove)$('#del',node).onclick=()=>{if(confirm('Удалить запись?'))remove()}
+  node.showModal();node.scrollTop=0
+  return $('form',node)
+}
+function removeItem(node,key,id){
+  commit(next=>{next[key]=next[key].filter(x=>x.id!==id)},()=>{node.close();home()})
+}
+function client(existing,callback){
+  const p=existing||{id:uid()}
+  const history=db.orders.filter(o=>o.client===p.id)
+  const form=modal(extra,existing?'Заказчик':'Новый заказчик',
+    field('name','Имя',p.name,'required maxlength="100" pattern=".*\\S.*"')+field('phone','Телефон или мессенджер',p.phone,'maxlength="150"')+memo('note','Пожелания и заметки',p.note)+
+    (existing?btn('repeatOrder','+ Заказ для этого клиента')+history.map((o,i)=>`<button type="button" class="entry" data-history="${i}">${esc(o.title)} · ${esc(o.date)} · ${rub(o.price)}</button>`).join(''):''),'Сохранить заказчика',existing&&!history.length?()=>removeItem(extra,'people',p.id):null)
+  if(existing){
+    $('#repeatOrder').onclick=()=>{extra.close();order(null,p.id)}
+    all('[data-history]').forEach(b=>b.onclick=()=>{extra.close();order(history[b.dataset.history])})
+  }
+  form.onsubmit=e=>{
+    e.preventDefault()
+    const item={...p,...Object.fromEntries(new FormData(form))}
+    if(!item.name.trim())return notice('Укажите имя заказчика')
+    commit(next=>put(next,'people',item),()=>{extra.close();if(callback)callback(item.id);else home()})
+  }
+}
+function rowEditor(node,rows,refresh){
+  node.innerHTML=rows.map((r,i)=>`<div class="ingredient">
+    ${field('name','Продукт',r.name,'required maxlength="90"')}
+    ${num('qty','Нужно',r.qty,'required min="0.01"')}
+    <label>Ед.<select name="unit">${options(r.unit,['г','мл','шт'])}</select></label>
+    ${num('pack','В пачке',r.pack,'required min="0.01"')}
+    ${num('price','Пачка, ₽',r.price,'required')}
+    <b>${rub(cost(r))}</b><button type="button" class="danger" aria-label="Убрать продукт">×</button></div>`).join('')
+  all('.ingredient',node).forEach((el,i)=>{
+    el.oninput=e=>{
+      rows[i][e.target.name]=e.target.value
+      $('b',el).textContent=rub(cost(rows[i]));refresh()
+    }
+    $('button',el).onclick=()=>{rows.splice(i,1);sheet.dataset.dirty='1';rowEditor(node,rows,refresh)}
+  })
+  refresh()
+}
+const newRow=()=>({qty:'',price:'',unit:'г',pack:1000})
+const ingredients='<p>Укажите количество в рецепте, объём пачки в тех же единицах и цену всей пачки.</p><div id="rows"></div>'+btn('row','+ Продукт')
+async function readPhoto(file){
+  if(!window.Tesseract)await new Promise((ok,fail)=>{
+    const s=document.createElement('script');s.src='ocr/tesseract.min.js';s.onload=ok;s.onerror=fail;document.head.append(s)
+  })
+  const path=new URL('ocr/',location.href).href
+  const worker=await window.Tesseract.createWorker('rus',1,{
+    langPath:path,corePath:path+'tesseract-core-lstm.wasm.js',workerPath:path+'worker.min.js',
+    workerBlobURL:false,gzip:false
+  })
+  try{
+    await worker.setParameters({tessedit_pageseg_mode:'6'})
+    const result=await worker.recognize(file)
+    return result.data.text
+  }finally{await worker.terminate()}
+}
+function recipe(existing){
+  const r=structuredClone(existing||{id:uid(),rows:[],weight:1})
+  const form=modal(sheet,existing?'Рецепт':'Новый рецепт',`
+    <div class="grid">${field('recipe','Название',r.name,'required maxlength="100"')}${num('weight','Выход, кг',r.weight,'required min="0.01"')}</div>
+    <details><summary>Из фото или текста</summary>
+      <p>Печатный рецепт на русском. При первом запуске загрузится около 9 МБ. Фото останется на устройстве.</p>
+      <label class="link">Выбрать фото<input id="photo" type="file" accept="image/*" hidden></label>
+      <small id="ocrStatus"></small><textarea rows="4" id="source" placeholder="Мука 200 г&#10;Сахар 1 стакан&#10;Молоко 250 мл"></textarea>
+      ${btn('parse','Разобрать и добавить')}
+      <p id="unread">Проверьте распознанные строки. Вес ложек и стаканов приблизительный.</p></details>
+    ${ingredients}${memo('note','Приготовление',r.note)}<h3 id="cost"></h3>`,'Сохранить рецепт',existing?()=>removeItem(sheet,'recipes',r.id):null)
+  const draw=()=>rowEditor($('#rows'),r.rows,()=>$('#cost').textContent='Продукты на весь рецепт · '+rub(totals(r).total))
+  $('#row').onclick=()=>{r.rows.push(newRow());draw();sheet.dataset.dirty='1'}
+  $('#photo').onchange=async e=>{
+    const f=e.target.files[0];if(!f)return
+    const status=$('#ocrStatus'),source=$('#source')
+    status.textContent='Читаю рецепт…';e.target.disabled=true
+    try{
+      const text=await readPhoto(f)
+      source.value=text
+      status.textContent=text.trim()?'Проверьте текст, затем нажмите «Разобрать и добавить».':'Текст не найден. Попробуйте более чёткое фото.'
+    }catch{status.textContent='Не удалось прочитать. Проверьте соединение или вставьте текст.'}
+    finally{e.target.disabled=false}
+  }
+  $('#parse').onclick=()=>{
+    const {rows,unknown}=parse($('#source').value)
+    r.rows.push(...rows);draw();sheet.dataset.dirty='1'
+    $('#source').value=unknown.join('\n')
+    $('#unread').textContent='Добавлено строк · '+rows.length+'. Проверьте количества и цены. '+(unknown.length?'Нераспознанные строки остались в поле.':'Вес ложек и стаканов приблизительный.')
+  }
+  draw()
+  form.onsubmit=e=>{
+    e.preventDefault()
+    if(!r.rows.length)return notice('Добавьте продукты в рецепт')
+    r.name=form.elements.recipe.value.trim();r.weight=form.elements.weight.value;r.note=form.elements.note.value
+    if(!r.name)return notice('Укажите название')
+    commit(next=>put(next,'recipes',r),()=>{sheet.close();home()})
+  }
+}
+function order(existing,customer){
+  const o=structuredClone(existing||{id:uid(),client:customer,date:day||(month===today.slice(0,7)?today:month+'-01'),status:statuses[0],rows:[],weight:1})
+  const d=o.design??{style:1,color:'auto',tiers:1,variant:null}
+  const form=modal(sheet,existing?'Заказ':'Новый заказ',`
+    <div id="tabs">${['Детали','Расчёт','Дизайн'].map((l,i)=>btn('tab'+i,l)).join('')}</div>
+    <section class="pane">
+      ${field('title','Торт или десерт',o.title,'required maxlength="120" placeholder="Например, Сникерс на юбилей"')}
+      <div class="line"><label>Заказчик<select name="client" required></select></label>${btn('person','+ Заказчик')}</div>
+      <div class="grid">${field('date','Дата выдачи',o.date,'type="date" required min="2000-01-01" max="2099-12-31"')}${field('time','Время',o.time,'type="time"')}</div>
+      <div class="grid"><label>Статус<select name="status">${options(o.status,statuses)}</select></label>
+      ${num('weight','Вес, кг',o.weight,'required min="0.01"')}</div>
+      <div class="grid">${num('price','Цена заказа, ₽',o.price,'required')}${num('paid','Уже оплачено, ₽',o.paid)}</div>
+      ${memo('note','Начинка, доставка, пожелания',o.note)}
+    </section>
+    <section class="pane">
+      <div class="line"><label>Добавить рецепт<select id="choose"><option value="">Выберите рецепт</option>${signup('',db.recipes.map(r=>[r.id,r.name]))}</select></label>
+      ${num('portion','Нужно, кг',o.weight,'min="0.01"')}${btn('mix','Добавить')}</div>
+      <small>Количество пересчитается на указанный вес и сохранится в заказе. При дальнейших изменениях веса проверьте продукты вручную.</small>
+      ${ingredients}<h3 id="materials"></h3>
+      <div class="grid">${[['decor','Декор'],['box','Упаковка'],['travel','Доставка'],['work','Работа'],['other','Прочее и налоги']].map(([k,l])=>num(k,l+', ₽',o[k])).join('')}</div>
+    </section>
+    <section class="pane">
+      <h3>Эскиз для заказчика</h3>
+      <p>Небольшая нейросеть подберёт стиль по описанию. Можно выбрать его и вручную.</p>
+      <div class="line">${field('prompt','Какой нужен торт?',d.prompt,'maxlength="240" placeholder="Свадьба, жемчуг и кружево"')}${btn('ai','Подобрать с ИИ','primary')}</div>
+      <div class="grid"><label>Стиль<select name="style">${signup(d.style,styles.map(([n],i)=>[i,n]))}</select></label>
+      <label>Цвет<select name="color">${signup(d.color,Object.entries(palettes))}</select></label></div>
+      <div class="grid"><label>Ярусов<select name="tiers">${options(d.tiers,[1,2,3])}</select></label>${field('caption','Надпись',d.caption,'maxlength="36"')}</div>
+      <p id="choice"></p><div class="sketches">${[0,1,2].map(i=>`<button type="button" aria-label="Вариант ${i+1}"><canvas></canvas><span></span></button>`).join('')}</div>
+      <canvas id="large" hidden></canvas><div class="line">${btn('png','Скачать эскиз')}${btn('clear','Убрать выбор','link')}</div>
+      <h3>Примеры из ваших работ</h3><div id="examples"></div>
+    </section>
+    <div class="summary" id="totals"></div>`,'Сохранить заказ',existing?()=>removeItem(sheet,'orders',o.id):null)
+  const input=k=>form.querySelector(`[name="${k}"]`)
+  const clients=id=>input('client').innerHTML='<option value="">Выберите заказчика</option>'+signup(id,db.people.map(p=>[p.id,p.name+' '+p.phone]))
+  clients(o.client)
+  $('#person').onclick=()=>client(null,id=>{clients(id);sheet.dataset.dirty='1'})
+  function show(i){
+    all('.pane').forEach((s,j)=>{s.hidden=i!==j;$('#tab'+j).classList.toggle('active',i===j)})
+    sheet.scrollTop=0
+  }
+  all('#tabs button').forEach((b,i)=>b.onclick=()=>show(i))
+  show(0)
+  const keys=['title','client','date','time','status','weight','price','paid','note','decor','box','travel','work','other']
+  const update=()=>{
+    for(const k of keys)o[k]=input(k).value
+    const t=totals(o)
+    $('#materials').textContent='Продукты · '+rub(t.materials)
+    $('#totals').innerHTML=[['Себестоимость',t.total],['Прибыль',t.profit],['К оплате',t.left]].map(([l,v])=>`<div>${l}<b>${rub(v)}</b></div>`).join('')
+  }
+  const draw=()=>rowEditor($('#rows'),o.rows,update)
+  draw()
+  $('#row').onclick=()=>{o.rows.push(newRow());draw();sheet.dataset.dirty='1'}
+  $('#mix').onclick=()=>{
+    const r=db.recipes.find(x=>x.id===$('#choose').value)
+    if(!r)return notice('Сначала выберите рецепт из раздела «Рецепты»')
+    const kg=amt(input('portion').value)
+    if(kg<=0)return notice('Укажите нужный вес')
+    o.rows.push(...r.rows.map(x=>({...x,qty:round(kg*amt(x.qty)/amt(r.weight))})))
+    draw();sheet.dataset.dirty='1';$('#choose').value=''
+  }
+  function preview(){
+    const style=styles[d.style]
+    $('#choice').textContent=style[0]+' · '+(d.variant==null?'Нажмите на понравившийся вариант':'Выбран вариант '+(d.variant+1))
+    all('.sketches button').forEach((b,i)=>{
+      sketch($('canvas',b),d,i);b.classList.toggle('chosen',d.variant===i)
+      $('span',b).textContent=d.variant===i?'Выбран':'Вариант '+(i+1)
+      b.onclick=()=>{d.variant=i;sheet.dataset.dirty='1';preview()}
+    })
+    $('#large').hidden=d.variant==null
+    if(d.variant!=null)sketch($('#large'),d,d.variant)
+    $('#png').disabled=d.variant==null
+    $('#examples').innerHTML=style[1].split(' ').map(g=>`<a href="../img/${g}.jpg" target="_blank" rel="noopener"><img src="../img/${g}.jpg" alt="Посмотреть работу"></a>`).join('')
+  }
+  preview()
+  $('#clear').onclick=()=>{d.variant=null;preview();sheet.dataset.dirty='1'}
+  $('#png').onclick=()=>$('#large').toBlob(blob=>download(blob,'Эскиз.png'))
+  $('#ai').onclick=async e=>{
+    if(!input('prompt').value.trim())return notice('Опишите повод или декор')
+    const button=e.target;button.disabled=true
+    try{
+      const prompt=input('prompt').value
+      const style=await predict(prompt)
+      const tone=[[/розов|пудр/i,'pink'],[/голуб|син[еия]/i,'blue'],[/фисташ|мятн|зел[её]н/i,'mint'],[/сирен|лаванд|фиолет/i,'purple'],[/айвори|молочн|белы/i,'cream'],[/коричнев/i,'dark']].find(([pattern])=>pattern.test(prompt))
+      if(!button.isConnected)return
+      if(tone){d.color=tone[1];input('color').value=d.color}
+      if(/двухъярус|два яруса|2 яруса/i.test(prompt))d.tiers=2
+      if(/тр[её]хъярус|три яруса|3 яруса/i.test(prompt))d.tiers=3
+      if(/одноярус|один ярус|1 ярус/i.test(prompt))d.tiers=1
+      input('tiers').value=d.tiers
+      d.style=style;input('style').value=style;d.variant=null;preview()
+      sheet.dataset.dirty='1';notice('Подобран стиль «'+styles[style][0]+'»')
+    }catch{notice('Не удалось загрузить модель. Выберите стиль вручную.')}
+    finally{button.disabled=false}
+  }
+  form.oninput=e=>{
+    const k=e.target.name
+    if(k==='weight')input('portion').value=e.target.value
+    if(['style','color','caption','prompt','tiers'].includes(k)){
+      d[k]=['style','tiers'].includes(k)?Number(e.target.value):e.target.value
+      if(k!=='prompt')preview()
+    }
+    update()
+  }
+  form.noValidate=true
+  form.onsubmit=e=>{
+    e.preventDefault();update()
+    const bad=$(':invalid',form)
+    if(bad){show(all('.pane').indexOf(bad.closest('.pane')));bad.reportValidity();return}
+    if(!o.title.trim()){show(0);return notice('Укажите название заказа')}
+    if(amt(o.paid)>amt(o.price)){show(0);return notice('Полученная сумма больше цены заказа')}
+    o.design=d
+    commit(next=>put(next,'orders',o),()=>{sheet.close();tab='Заказы';month=o.date.slice(0,7);day=o.date;home()})
+  }
+}
+window.addEventListener('beforeunload',e=>{
+  if(writing||[sheet,extra].some(x=>x.open&&x.dataset.dirty)){e.preventDefault();e.returnValue=''}
+})
+gate()

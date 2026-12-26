@@ -1,0 +1,5 @@
+Tesseract.js 6.0.1, tesseract.js-core (LSTM), Russian data @tesseract.js-data/rus 4.0.0_best_int.
+https://github.com/naptha/tesseract.js
+https://github.com/naptha/tesseract.js-core
+https://github.com/tesseract-ocr/tessdata_fast
+Apache License 2.0. See LICENSE, LICENSE.md and individual notices.
