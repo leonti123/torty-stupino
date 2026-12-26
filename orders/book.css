@@ -250,3 +250,126 @@ dialog .artHead{align-items:center;gap:4px}
 #lettering input{accent-color:var(--berry)}
 #lettering small{text-align:center}
 @media(min-width:711px){.studio{padding:22px}}
+
+/* Обложка блокнота */
+.brand{font:400 18px/1.1 Yeseva,Georgia,serif;gap:8px;color:var(--wine)}
+.brand svg{color:#ae7745}
+.gate{background:linear-gradient(125deg,#f3e0de,#fffcf8 65%);padding:clamp(22px,4vw,70px) max(4%,(100vw - 1200px)/2);grid-template-columns:47% 53%}
+.cover{border-radius:46% 46% 24px 24px / 34% 34% 24px 24px;box-shadow:0 20px 60px #67243917;overflow:hidden}
+.cover:after{content:'';position:absolute;inset:12px;border:1px solid #fff9ee9e;border-radius:inherit}
+#open .brand{font-size:21px}
+#open h1{font-size:clamp(40px,4.7vw,68px);line-height:1.04;margin:40px 0 17px}
+#open input{height:54px}
+#open small{margin-top:8px;max-width:390px}
+.primary{box-shadow:0 3px 8px #6c14301a}
+#open button,.heading .primary{border-radius:30px}
+#open button{padding:16px}
+#open button:enabled:after{content:'→';padding-left:12px}
+@media(max-width:710px){
+  .gate{padding:0;background:#fffcfa}
+  .cover{height:36svh;min-height:180px;border-radius:0;box-shadow:none}
+  .cover:after{display:none}
+  #open{position:relative;margin:-30px 0 0;padding:20px 6% 34px;border-radius:30px 30px 0 0;background:#fffcfa;width:100%}
+  #open .brand{font-size:17px}
+  #open h1{font-size:clamp(32px,9vw,44px);margin:18px 0 12px}
+  #open p{margin-bottom:20px;font-size:15px}
+  #open input{height:48px}
+  header .brand{font-size:15px;gap:4px}
+  header svg:not(nav svg){width:31px;height:31px}
+}
+
+/* Календарь выдач */
+aside{touch-action:pan-y pinch-zoom}
+aside .month button{border-radius:50%;height:40px;width:40px;line-height:26px;padding:0 0 4px}
+aside .month strong{text-transform:none;font-size:17px;text-align:center}
+aside .month strong:first-letter,.period:first-letter{text-transform:uppercase}
+.cal button{height:42px;aspect-ratio:auto}
+.cal button:hover:not(.active){background:#f8edf1}
+.cal .marked:after{display:none}
+.cal .marked span{position:absolute;bottom:2px;left:0;width:100%;font:15px/10px Arial,sans-serif;letter-spacing:1px}
+.cal .marked:not(.active) span{color:var(--berry)}
+.range{display:flex;border-radius:24px;padding:3px;background:#f8f1f3}
+.range button{background:none;border-radius:24px;font-size:13px;min-height:36px;padding:8px 14px}
+.range button.active{background:var(--wine)}
+#today{padding-inline:6px}
+.period span,#historyCount{font:600 14px/28px Golos,Arial,sans-serif;display:inline-block;text-align:center;min-width:28px;border-radius:20px;background:#f5e1e6;color:#882040;vertical-align:middle}
+.focus{background:linear-gradient(107deg,#f3dbe0,#fcf0e2);border:1px solid #efd9d5}
+.focus:hover{border-color:#d3979b}
+.focus b small{margin-top:4px}
+.focus strong{font-weight:600}
+.dateBadge{font-variant-numeric:lining-nums}
+.summary{background:linear-gradient(110deg,#45112b,#792849);padding:20px 12px}
+.summary>div{padding-inline:12px}
+.summary>div+div{border-left:1px solid #ffffff30}
+.summary b{margin-top:3px}
+.order{box-shadow:0 3px 14px #51132e06}
+.order span:first-child{color:#871441}
+.empty{border:1px solid var(--line);background:white;padding:18px;border-radius:20px}
+.empty img{border-radius:46% 46% 12px 12px;aspect-ratio:4/5}
+@media(max-width:900px){
+  .summary{padding:14px 6px;gap:0}
+  .summary>div{padding-inline:8px}
+}
+@media(max-width:710px){
+  .focus{gap:9px}
+  .focus img{width:53px;height:58px}
+  .focus strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .focus:has(img:not([hidden])) .dateBadge{width:auto;padding:0 2px;background:none;font-size:18px}
+  .focus b{font-size:13px}
+  .focus b small{font-size:11px}
+  .cal{margin:8px 0}
+  aside{margin-bottom:18px;padding:10px 12px 7px}
+  .period{font-size:21px}
+  .period span{line-height:24px;min-width:24px;font-size:12px}
+  .summary{margin:11px 0 7px}
+  .summary+small{font-size:12px}
+  .empty{padding:12px;margin-top:14px}
+  .empty p{font-size:13px}
+  .empty .link{padding-block:5px}
+  .filters{margin-top:7px}
+  #tabs{padding:8px 0 10px}
+}
+@media(max-width:365px){
+  header .brand{font-size:13px}
+  aside .month strong{font-size:15px}
+  .range button{padding-inline:10px}
+  .focus img{display:none}
+  .summary>div{padding-inline:5px}
+  .summary b{font-size:14px}
+}
+
+/* История и правки */
+.studioTitle{font:400 24px/1.25 Yeseva,Georgia,serif}
+.studio{background:linear-gradient(#fbefef,#fdf8f6);border:1px solid #f1e0e0}
+#historyTitle{margin:18px 0 10px;font-weight:600}
+#historyCount{margin-left:4px}
+#proposals{max-height:300px;overflow:auto;grid-template-columns:repeat(4,minmax(0,1fr))}
+#proposals button{position:relative;aspect-ratio:1;overflow:hidden}
+#proposals img{height:100%;object-fit:cover;background:#f4e3e3}
+#proposals span{position:absolute;bottom:6px;left:6px;background:#380c21c9;color:white;font-size:12px;text-align:center;padding:4px;line-height:15px;min-width:23px;border-radius:24px}
+#proposals [aria-pressed=true] span{background:var(--berry)}
+#proposals [aria-pressed=true] span:before{content:'✓ '}
+#selection{margin-top:12px;overflow-wrap:anywhere;font-size:14px;color:var(--wine)}
+#applyEdit{width:100%}
+.retouch label{margin-bottom:10px}
+#result{max-height:58dvh;width:auto;max-width:100%;height:auto;box-shadow:0 5px 20px #75173b14}
+.quick{background:#fcf7f6}
+.actions{z-index:2}
+@media(min-width:711px){
+  #picture{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:0 20px;align-items:center}
+  #selection,#picture .line,#lettering{grid-column:span 2}
+  #picture .line{justify-content:center}
+}
+@media(max-width:710px){
+  #proposals{grid-template-columns:repeat(3,minmax(0,1fr));max-height:232px}
+  .studio{padding:13px}
+  .studio small{font-size:12px}
+  .retouch textarea{font-size:16px}
+  .studio .line button{flex:1}
+}
+@media(max-width:710px){
+  #proposals:has(:nth-child(4)){grid-template-columns:repeat(4,minmax(0,1fr));max-height:180px}
+  .order span:last-child small{line-height:1.55}
+}
+@media(min-width:711px){#picture #result{max-height:40dvh}}
+#message{pointer-events:none}

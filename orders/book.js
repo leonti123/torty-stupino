@@ -1,5 +1,5 @@
-import {save,unlock,snapshot,restore,bundle,refresh,imported} from './vault.js?v=3'
-import {attachStudio,studioMarkup} from './studio.js?v=3'
+import {save,unlock,readImage,snapshot,restore,bundle,refresh,imported} from './vault.js?v=4'
+import {attachStudio,studioMarkup} from './studio.js?v=4'
 import {report} from './reports.js'
 import {navigation} from './nav.js'
 import {round,amt,cost,totals,groceries,parse} from './math.js'
@@ -10,13 +10,13 @@ for(const dlg of [sheet,extra])dlg.addEventListener('close',()=>{if(!dlg.open){i
 const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const btn=(id,label,cls='')=>`<button type="button" id="${id}" class="${cls}">${label}</button>`
 const uid=()=>crypto.randomUUID()
-const fmt=n=>round(n).toLocaleString('ru-RU'), rub=n=>fmt(n)+' ₽'
+const fmt=n=>round(n).toLocaleString('ru-RU'), rub=n=>fmt(n)+'\u00a0₽'
 const pad=n=>String(n).padStart(2,'0'),iso=d=>[d.getFullYear(),pad(d.getMonth()+1),pad(d.getDate())].join('-')
 const today=iso(new Date())
 const dateLabel=s=>new Date(s+'T12:00').toLocaleDateString('ru-RU',{day:'numeric',month:'short',weekday:'short'})
 let db,tab='Заказы',month=today.slice(0,7),day='',noticeTimer,writing=false
 const statuses=['Новый','Подтверждён','В работе','Готов','Выдан','Отменён']
-const brand='<div class="brand"><img src="../favicon.svg" width="38" height="38" alt="">Наталья Борисова</div>'
+const brand='<div class="brand"><svg aria-hidden="true" width="38" height="38" viewBox="0 0 42 42" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 25h28v10H7zM11 25v-8h20v8M4 35h34M7 28q3.5 6 7 0 3.5 6 7 0 3.5 6 7 0 3.5 6 7 0M15 13l-2-7 5 4 3-7 3 7 5-4-2 7z"/></svg>Наталья Борисова</div>'
 function notice(text){
   const node=$('#message');node.textContent=text
   if(node.hidePopover&&node.matches(':popover-open'))node.hidePopover()
@@ -39,7 +39,7 @@ async function backup(){
 function gate(){
   app.innerHTML=`<section class="gate"><div class="cover"><img src="../img/g39.jpg" alt="Розовый торт с короной"></div>
     <form id="open">${brand}<h1>Моя кондитерская</h1>
-    <p>Заказы, прибыль и три варианта торта по вашему описанию.</p>
+    <p>Планируйте выдачи, считайте прибыль и создавайте дизайн торта по описанию.</p>
     <label>Пароль режима мастера<input id="pass" type="password" required autocomplete="current-password"></label>
     <button class="primary">Открыть блокнот</button>
     <div role="alert"></div>
@@ -63,11 +63,13 @@ async function commit(change,after){
   writing=true
   const dialog=extra.open?extra:sheet
   dialog.inert=true
+  const submit=$('.actions .primary',dialog),label=submit?.textContent
+  if(submit)submit.textContent='Сохраняю…'
   try{
     const next=structuredClone(db);await change(next);await save(next);db=next
   }catch(err){
     notice(err.name==='Error'?err.message:'Не сохранено. Проверьте подключение и повторите.');return
-  }finally{writing=false;dialog.inert=false}
+  }finally{writing=false;dialog.inert=false;if(submit)submit.textContent=label}
   after();notice('Сохранено на сервере')
 }
 const put=(db,key,item)=>db[key]=[item,...db[key].filter(x=>x.id!==item.id)]
@@ -107,11 +109,25 @@ function home(){
   else if(tab==='Финансы')report(db.orders,month,m=>{month=m;home()})
   else directory()
 }
+let weekly=matchMedia('(max-width:710px)').matches,anchor=today
+const shift=(date,n)=>{
+  const d=new Date(date+'T12:00')
+  d.setDate(d.getDate()+n)
+  return iso(d)
+}
 function agenda(){
   const shop=tab==='Покупки'
   const first=new Date(month+'-01T12:00'),year=first.getFullYear(),m=first.getMonth()
-  const dates=new Date(year,m+1,0).getDate(),offset=(first.getDay()+6)%7
-  const list=db.orders.filter(o=>o.date.startsWith(month)).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))
+  if(day)anchor=day
+  if(!anchor.startsWith(month))anchor=month===today.slice(0,7)?today:month+'-01'
+  const monday=shift(anchor,-((new Date(anchor+'T12:00').getDay()+6)%7))
+  const start=weekly?monday:month+'-01',end=weekly?shift(monday,6):iso(new Date(year,m+1,0))
+  const dates=weekly?7:Number(end.slice(-2)),offset=weekly?0:(first.getDay()+6)%7
+  const label=key=>new Date(key+'T12:00').toLocaleString('ru-RU',{day:'numeric',month:'short'}).replace('.','')
+  const heading=weekly?label(start)+' – '+label(end)+' '+end.slice(0,4):first.toLocaleDateString('ru-RU',{month:'long',year:'numeric'}).replace(' г.','')
+  const list=db.orders.filter(o=>o.date>=start&&o.date<=end).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))
+  const counts=new Map()
+  for(const o of list)if(o.status!=='Отменён')counts.set(o.date,(counts.get(o.date)||0)+1)
   const selected=list.filter(o=>!day||o.date===day)
   const active=selected.filter(o=>o.status!=='Отменён')
   const firm=active.filter(o=>o.status!=='Новый')
@@ -121,30 +137,58 @@ function agenda(){
   const upcoming=db.orders.filter(o=>!['Выдан','Отменён'].includes(o.status)&&o.date>=today).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))[0]
   const focus=fresh[0]||upcoming
   $('main').innerHTML=`<div class="heading"><h1>${tab}</h1>${btn('add','+ Заказ','primary')}</div>
-  ${!shop&&focus?`<button class="focus" data-order="${esc(focus.id)}"><i class="dateBadge">${Number(focus.date.slice(-2))}<small>${new Date(focus.date+'T12:00').toLocaleString('ru-RU',{month:'short'}).replace('.','')}</small></i><span><small>${fresh.length?'Новых заявок с сайта · '+fresh.length:'Заказ на очереди'}</small><strong>${esc(focus.title)} · ${esc(person(focus.client)?.name)}</strong></span><b>${esc(focus.time||'')}<small>Открыть ›</small></b></button>`:''}
+  ${!shop&&focus?`<button class="focus" data-order="${esc(focus.id)}">${focus.photo?'<img alt="" hidden>':''}<i class="dateBadge">${Number(focus.date.slice(-2))}<small>${new Date(focus.date+'T12:00').toLocaleString('ru-RU',{month:'short'}).replace('.','')}</small></i><span><small>${fresh.length?'Новых заявок с сайта · '+fresh.length:'Ближайшая выдача'}</small><strong>${esc(focus.title)} · ${esc(person(focus.client)?.name)}</strong></span><b>${esc(focus.time||'')}<small>Открыть ›</small></b></button>`:''}
   <div class="layout"><aside>
-    <div class="month">${btn('prev','‹')}<strong>${first.toLocaleDateString('ru-RU',{month:'long',year:'numeric'}).replace(' г.','')}</strong>${btn('next','›')}</div>
+    <div class="month">${btn('prev','‹')}<strong>${heading}</strong>${btn('next','›')}</div>
     <div class="cal">${'Пн Вт Ср Чт Пт Сб Вс'.split(' ').map(x=>'<small>'+x+'</small>').join('')}${'<i></i>'.repeat(offset)}
     ${Array.from({length:dates},(_,i)=>{
-      const key=month+'-'+pad(i+1)
-      return `<button class="${day===key?'active':''} ${today===key?'now':''} ${list.some(o=>o.date===key&&o.status!=='Отменён')?'marked':''}" data-date="${key}">${i+1}</button>`
+      const key=shift(start,i),count=counts.get(key)||0
+      return `<button aria-label="${dateLabel(key)}, заказов ${count}" aria-pressed="${day===key}" class="${day===key?'active':''} ${today===key?'now':''} ${count?'marked':''}" data-date="${key}">${Number(key.slice(-2))}${count?'<span>'+'•'.repeat(Math.min(3,count))+'</span>':''}</button>`
     }).join('')}</div>
-    <div class="line">${btn('today','Сегодня','link')}${btn('month','Весь месяц',day?'link':'active')}</div>
+    <div class="line">${btn('today','Сегодня','link')}<div class="range">${btn('week','Неделя',weekly&&!day?'active':'')}${btn('month','Месяц',!weekly&&!day?'active':'')}</div></div>
   </aside><section>
-  <h2>${day?dateLabel(day):'За весь месяц'} · ${selected.length}</h2>
+  <h2 class="period">${day?dateLabel(day):weekly?'За неделю':'За месяц'} <span>${selected.length}</span></h2>
   ${shop?`<p>Для подтверждённых заказов до выдачи. Одинаковые продукты в одних единицах складываются.</p>
     <div class="paper">${groceriesList.map(r=>`<label class="grocery"><input type="checkbox">${esc(r.name)}<b>${fmt(r.qty)} ${esc(r.unit)}</b></label>`).join('')||'Добавьте продукты в расчёт заказа.'}</div>
     ${groceriesList.length?btn('list','Скачать список'):''}`:
     `<div class="summary">${[['План',sum(o=>amt(o.price))],['Затраты',sum(o=>totals(o).total)],['Прибыль',sum(o=>totals(o).profit)]].map(([l,v])=>`<div>${l}<b>${v}</b></div>`).join('')}</div>
-    <small>План без новых и отменённых заказов. Учитываются внесённые расходы.</small>
+    <small>План без новых и отменённых заказов. Расходы по записям.</small>
     ${selected.length?`<div class="filters"><input type="search" id="findOrder" placeholder="Торт, заказчик, телефон"><select id="state" aria-label="Фильтр по статусу"><option value="">Все статусы</option>${options('',statuses)}</select></div><small id="found"></small>`:''}
-    ${selected.length?selected.map(o=>`<button class="order" data-order="${esc(o.id)}"><span>${dateLabel(o.date)}<small>${esc(o.time)}</small></span><span>${esc(o.title)}<small>${esc(person(o.client)?.name)} · <em>${esc(o.status)}</em>${o.lead?' · Сайт':''}</small></span><span>${o.price===''?'Уточнить':rub(amt(o.price))}<small>${o.status==='Отменён'?'':o.price===''?'цену':totals(o).left?'Осталось '+rub(totals(o).left):'Оплачено'}</small></span></button>`).join(''):`<div class="empty"><img src="../img/g02.jpg" alt=""><div><h3>Здесь пока нет заказов</h3><p>Выберите день и добавьте торт. В карточке можно рассчитать расходы и подобрать дизайн.</p>${btn('first','Создать заказ','link')}</div></div>`}`}
+    ${selected.length?selected.map(o=>`<button class="order" data-order="${esc(o.id)}"><span>${dateLabel(o.date)}<small>${esc(o.time)}</small></span><span>${esc(o.title)}<small>${esc(person(o.client)?.name)} · <em>${esc(o.status)}</em>${o.lead?' · Сайт':''}</small></span><span>${o.price===''?'Уточнить':rub(amt(o.price))}<small>${o.status==='Отменён'?'':o.price===''?'цену':totals(o).left?'Остаток '+rub(totals(o).left):'Оплачено'}</small></span></button>`).join(''):`<div class="empty"><img src="../img/g02.jpg" alt=""><div><h3>Здесь пока нет заказов</h3><p>Выберите день и добавьте торт. В карточке можно рассчитать расходы и подобрать дизайн.</p>${btn('first','Создать заказ','link')}</div></div>`}`}
     </section></div>`
-  const choose=v=>{day=v;if(v)month=v.slice(0,7);agenda()}
-  for(const [id,n] of [['prev',-1],['next',1]])$('#'+id).onclick=()=>{month=iso(new Date(year,m+n,1)).slice(0,7);choose('')}
-  $('#prev').ariaLabel='Предыдущий месяц';$('#next').ariaLabel='Следующий месяц'
-  $('#today').onclick=()=>choose(iso(new Date()));$('#month').onclick=()=>choose('')
+  function choose(v){
+    day=v;anchor=v||anchor;month=anchor.slice(0,7)
+    agenda()
+  }
+  for(const [id,n] of [['prev',-1],['next',1]]){
+    const button=$('#'+id)
+    button.ariaLabel=weekly?(n<0?'Предыдущая неделя':'Следующая неделя'):(n<0?'Предыдущий месяц':'Следующий месяц')
+    button.onclick=()=>{
+      anchor=weekly?shift(anchor,7*n):iso(new Date(year,m+n,1))
+      choose('')
+    }
+  }
+  $('#today').onclick=()=>choose(iso(new Date()))
+  $('#month').onclick=()=>{weekly=false;choose('')}
+  $('#week').onclick=()=>{weekly=true;choose('')}
   all('[data-date]').forEach(b=>b.onclick=()=>choose(b.dataset.date===day?'':b.dataset.date))
+  let touch
+  const calendar=$('aside')
+  calendar.ontouchstart=e=>{touch=e.touches.length===1?e.touches[0]:null}
+  calendar.ontouchend=e=>{
+    if(!touch)return
+    const t=e.changedTouches[0],x=t.clientX-touch.clientX
+    if(Math.abs(x)>55&&Math.abs(x)>2*Math.abs(t.clientY-touch.clientY))$(x<0?'#next':'#prev').click()
+    touch=null
+  }
+  const cover=$('.focus img')
+  if(cover)readImage(focus.photo).then(blob=>{
+    if(!cover.isConnected)return
+    const url=URL.createObjectURL(blob)
+    cover.onload=()=>{URL.revokeObjectURL(url);cover.hidden=false}
+    cover.onerror=()=>URL.revokeObjectURL(url)
+    cover.src=url
+  }).catch(()=>{})
   $('#add').onclick=()=>order()
   if($('#first'))$('#first').onclick=()=>order()
   all('[data-order]').forEach(b=>b.onclick=()=>order(db.orders.find(o=>o.id===b.dataset.order)))
@@ -161,7 +205,7 @@ function agenda(){
     }
     $('#findOrder').oninput=filter;$('#state').onchange=filter
   }
-  if($('#list'))$('#list').onclick=()=>download(new Blob([groceriesList.map(r=>r.name+' — '+fmt(r.qty)+' '+r.unit).join('\n')],{type:'text/plain;charset=utf-8'}),'Покупки-'+(day||month)+'.txt')
+  if($('#list'))$('#list').onclick=()=>download(new Blob([groceriesList.map(r=>r.name+' — '+fmt(r.qty)+' '+r.unit).join('\n')],{type:'text/plain;charset=utf-8'}),'Покупки-'+(day||(weekly?start:month))+'.txt')
 }
 function directory(){
   const clients=tab==='Заказчики',key=clients?'people':'recipes'
@@ -280,7 +324,7 @@ function recipe(existing){
   }
 }
 function order(existing,customer){
-  const o=structuredClone(existing||{id:uid(),client:customer,date:day||(month===today.slice(0,7)?today:month+'-01'),status:statuses[1],rows:[],weight:1})
+  const o=structuredClone(existing||{id:uid(),client:customer,date:day||(weekly&&anchor.startsWith(month)?anchor:month===today.slice(0,7)?today:month+'-01'),status:statuses[1],rows:[],weight:1})
   const d=o.design??{style:1,color:'auto',tiers:1,variant:null}
   const form=modal(sheet,existing?(o.lead?'Заявка с сайта':'Заказ'):'Новый заказ',`
     <div id="tabs">${['Детали','Расчёт','Дизайн'].map((l,i)=>btn('tab'+i,l)).join('')}</div>
@@ -302,15 +346,15 @@ function order(existing,customer){
       <div class="grid">${[['decor','Декор'],['box','Упаковка'],['travel','Доставка'],['work','Работа'],['other','Прочее и налоги']].map(([k,l])=>num(k,l+', ₽',o[k])).join('')}</div>
     </section>
     <section class="pane">
-      <h3>Дизайн торта</h3>
+      <h3 class="studioTitle">Дизайн торта</h3>
       <div class="line">${field('prompt','Какой нужен торт?',d.prompt,'maxlength="240" placeholder="Свадьба, жемчуг и кружево"')}${btn('ai','Подобрать стиль')}</div>
       <div class="grid"><label>Стиль<select name="style">${signup(d.style,styles.map(([n],i)=>[i,n]))}</select></label>
       <label>Цвет<select name="color">${signup(d.color,Object.entries(palettes))}</select></label></div>
       <div class="grid"><label>Ярусов<select name="tiers">${options(d.tiers,[1,2,3])}</select></label>${field('caption','Надпись',d.caption,'maxlength="36"')}</div>
       ${studioMarkup}
-      <h3>Быстрые эскизы</h3><p id="choice"></p><div class="sketches">${[0,1,2].map(i=>`<button type="button" aria-label="Вариант ${i+1}"><canvas></canvas><span></span></button>`).join('')}</div>
+      <details class="quick" ${d.variant!=null?"open":""}><summary>Быстрые эскизы без генерации</summary><p id="choice"></p><div class="sketches">${[0,1,2].map(i=>`<button type="button" aria-label="Вариант ${i+1}"><canvas></canvas><span></span></button>`).join('')}</div>
       <canvas id="large" hidden></canvas><div class="line">${btn('png','Скачать эскиз')}${btn('clear','Убрать выбор','link')}</div>
-      <h3>Примеры из ваших работ</h3><div id="examples"></div>
+      </details><h3>Примеры из ваших работ</h3><div id="examples"></div>
     </section>
     <div class="summary" id="totals"></div>`,'Сохранить заказ',existing?()=>removeItem(sheet,'orders',o.id):null)
   const studio=attachStudio(sheet,o,d,notice,download,suggest)
@@ -321,6 +365,11 @@ function order(existing,customer){
   function show(i){
     all('.pane').forEach((s,j)=>{s.hidden=i!==j;$('#tab'+j).classList.toggle('active',i===j)})
     sheet.scrollTop=0
+    if(i===2&&d.history.length){
+      $('#historyTitle').scrollIntoView({block:'start'})
+      const choice=$('#proposals [aria-pressed=true]')
+      if(choice)choice.scrollIntoView({block:'nearest'})
+    }
   }
   all('#tabs button').forEach((b,i)=>b.onclick=()=>show(i))
   show(0)

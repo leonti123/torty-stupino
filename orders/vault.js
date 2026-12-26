@@ -21,7 +21,12 @@ async function request(action,fields={}){
     method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',credentials:'omit',
     body:JSON.stringify({auth,...fields}),signal:AbortSignal.timeout(action==='generate'?95000:25000)
   })
-  if(action==='generate'&&!res.ok)throw Error('Генерация не подтверждена. Проверьте расход перед повтором.')
+  if(action==='generate'&&!res.ok){
+    if(res.status===429){usage.used=usage.limit;throw Error('Лимит на сегодня исчерпан.')}
+    const details=await res.json().catch(()=>null)
+    if(details?.usage)usage=details.usage
+    throw Error('Генерация не подтверждена. Проверьте расход перед повтором.')
+  }
   if(res.status===409)throw Error('Есть изменения на другом устройстве. Скопируйте свои правки и войдите заново.')
   if(res.status===403)throw Error('Проверьте пароль мастера')
   if(res.status===429)throw Error('Много попыток. Попробуйте через 10 минут.')
@@ -52,11 +57,17 @@ async function decrypt(raw,k){
 export async function restore(password,raw){
   const saved=JSON.parse(raw)
   const db=await decrypt(raw,await derive(password,unpack(saved.s)))
-  for(const o of db.orders)if(o.photo&&saved.photos?.[o.photo.id]){
-    await readImage(o.photo,saved.photos[o.photo.id])
-    const id=crypto.randomUUID()
-    await request('media',{id,box:saved.photos[o.photo.id]})
-    o.photo.id=id
+  const ids=new Map()
+  for(const ref of photos(db)){
+    const old=ref.id
+    if(!ids.has(old)){
+      const box=saved.photos?.[old]
+      if(!box)throw Error('Нет фото в копии')
+      await readImage(ref,box)
+      ids.set(old,crypto.randomUUID())
+      await request('media',{id:ids.get(old),box})
+    }
+    ref.id=ids.get(old)
   }
   await save(db)
   return db
@@ -104,11 +115,16 @@ export async function readImage(ref,box){
   const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:unpack(ref.iv)},await mediaKey(unpack(ref.k)),unpack(box))
   return new Blob([plain],{type:'image/jpeg'})
 }
+function* photos(db){
+  for(const o of db.orders){
+    if(o.photo)yield o.photo
+    for(const entry of o.design?.history||[])if(entry.photo)yield entry.photo
+  }
+}
 export async function bundle(db){
   const result=JSON.parse(previous)
   result.photos={}
-  for(const o of db.orders)if(o.photo&&!result.photos[o.photo.id]){
-    const id=o.photo.id
+  for(const {id} of photos(db))if(!result.photos[id]){
     result.photos[id]=(await request('media',{id})).box
   }
   return JSON.stringify(result)
