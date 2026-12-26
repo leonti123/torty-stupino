@@ -1,3 +1,4 @@
+import {absorb} from './leads.js'
 // The only persistent value is a password-encrypted snapshot. No customer data in URLs or analytics.
 const enc=new TextEncoder()
 let key,salt,previous
@@ -13,12 +14,14 @@ async function derive(password,salt){
   return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])
 }
 let auth,version
+export let usage={}, imported=0
 export const snapshot=()=>previous
 async function request(action,fields={}){
   const res=await fetch('https://nb-book.leontiweb.ru/'+action,{
     method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',credentials:'omit',
-    body:JSON.stringify({auth,...fields}),signal:AbortSignal.timeout(25000)
+    body:JSON.stringify({auth,...fields}),signal:AbortSignal.timeout(action==='generate'?95000:25000)
   })
+  if(action==='generate'&&!res.ok)throw Error('Генерация не подтверждена. Проверьте расход перед повтором.')
   if(res.status===409)throw Error('Есть изменения на другом устройстве. Скопируйте свои правки и войдите заново.')
   if(res.status===403)throw Error('Проверьте пароль мастера')
   if(res.status===429)throw Error('Много попыток. Попробуйте через 10 минут.')
@@ -34,8 +37,9 @@ export async function unlock(password){
   version=result.v;previous=result.data
   salt=previous?unpack(JSON.parse(previous).s):random(16)
   key=await derive(password,salt)
-  if(previous)return decrypt(previous,key)
-  return {orders:[],people:[],recipes:[]}
+  const db=previous?await decrypt(previous,key):{orders:[],people:[],recipes:[]}
+  await collect(db,result)
+  return db
 }
 async function decrypt(raw,k){
   const box=JSON.parse(raw)
@@ -46,14 +50,66 @@ async function decrypt(raw,k){
   return db
 }
 export async function restore(password,raw){
-  const db=await decrypt(raw,await derive(password,unpack(JSON.parse(raw).s)))
+  const saved=JSON.parse(raw)
+  const db=await decrypt(raw,await derive(password,unpack(saved.s)))
+  for(const o of db.orders)if(o.photo&&saved.photos?.[o.photo.id]){
+    await readImage(o.photo,saved.photos[o.photo.id])
+    const id=crypto.randomUUID()
+    await request('media',{id,box:saved.photos[o.photo.id]})
+    o.photo.id=id
+  }
   await save(db)
   return db
 }
-export async function save(db){
+export async function save(db,ack=[]){
   const iv=random(12)
   const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(JSON.stringify(db)))
   const data=JSON.stringify({v:1,s:pack(salt),i:pack(iv),data:pack(new Uint8Array(cipher))})
-  const result=await request('write',{v:version,data})
+  const result=await request('write',{v:version,data,ack})
   version=result.v;previous=data
+}
+async function collect(db,result){
+  usage=result.usage||{}
+  imported=result.inbox?.length||0
+  if(imported){
+    absorb(db,result.inbox)
+    await save(db,result.inbox.map(x=>x.id))
+  }
+}
+export async function refresh(){
+  const result=await request('read')
+  if(result.data&&JSON.parse(result.data).s!==pack(salt))throw Error('Для обновления войдите заново')
+  const db=result.data?await decrypt(result.data,key):{orders:[],people:[],recipes:[]}
+  version=result.v;previous=result.data
+  await collect(db,result)
+  return db
+}
+export async function generate(args){
+  const result=await request('generate',args)
+  usage=result.usage
+  return result.image
+}
+async function mediaKey(bytes){
+  return crypto.subtle.importKey('raw',bytes,'AES-GCM',false,['encrypt','decrypt'])
+}
+export async function addImage(blob){
+  const id=crypto.randomUUID(),k=random(32),iv=random(12)
+  const encrypted=await crypto.subtle.encrypt({name:'AES-GCM',iv},await mediaKey(k),await blob.arrayBuffer())
+  const box=pack(new Uint8Array(encrypted))
+  await request('media',{id,box})
+  return {id,k:pack(k),iv:pack(iv)}
+}
+export async function readImage(ref,box){
+  if(!box)box=(await request('media',{id:ref.id})).box
+  const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:unpack(ref.iv)},await mediaKey(unpack(ref.k)),unpack(box))
+  return new Blob([plain],{type:'image/jpeg'})
+}
+export async function bundle(db){
+  const result=JSON.parse(previous)
+  result.photos={}
+  for(const o of db.orders)if(o.photo&&!result.photos[o.photo.id]){
+    const id=o.photo.id
+    result.photos[id]=(await request('media',{id})).box
+  }
+  return JSON.stringify(result)
 }

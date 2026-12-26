@@ -284,6 +284,7 @@ form.addEventListener("submit", async e => {
   const order = {a: "order", name: f.name.value.trim(), phone: f.phone.value.trim(), what: f.what.value, weight: f.weight.value, filling: f.filling.value,
     text: f.text.value.trim(), date: f.date.value, time: f.time.value, get: f.get.value, address: f.get.value === "delivery" ? f.address.value.trim() : "", remind: f.remind.value,
     contact: f.contact.value, comment, calc: f.calc.value, website: f.website.value};
+  const bookEntry = {...order, consent: f.agree.checked};
   sendBtn.disabled = true; sendBtn.textContent = "Отправляем…"; sent.hidden = failed.hidden = true;
   try {
     let res = null;
@@ -295,6 +296,15 @@ form.addEventListener("submit", async e => {
         "напоминание: " + f.remind.value, f.calc.value && "расчёт: " + f.calc.value, "связь: " + f.contact.value, comment].filter(Boolean).join(", ");
       const lead = post(LEAD_URL, {site: location.hostname, name: order.name, phone: order.phone, details: (res ? "№" + res.id + ", " : "") + details, comment, website: order.website});
       if (res) lead.catch(() => {}); else res = await lead;
+    }
+    // Keep MAX as the primary channel. Only mirror an accepted form, without resending notifications.
+    if (!bookEntry.website) {
+      const body = JSON.stringify({...bookEntry, number: String(res.id || "")});
+      const mirror = () => fetch("https://nb-book.leontiweb.ru/incoming", {
+        method:"POST", headers:{"Content-Type":"application/json"}, credentials:"omit",
+        referrerPolicy:"no-referrer", keepalive:true, body
+      }).then(r => { if (r.status >= 500) throw Error("inbox"); });
+      mirror().catch(() => setTimeout(() => mirror().catch(() => {}), 2500));
     }
     const remindMax = f.remind.value === "MAX";
     form.reset(); syncGet(); syncWhat();

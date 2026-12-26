@@ -1,4 +1,7 @@
-import {save,unlock,snapshot,restore} from './vault.js'
+import {save,unlock,snapshot,restore,bundle,refresh,imported} from './vault.js?v=3'
+import {attachStudio,studioMarkup} from './studio.js?v=3'
+import {report} from './reports.js'
+import {navigation} from './nav.js'
 import {round,amt,cost,totals,groceries,parse} from './math.js'
 import {styles,palettes,predict,sketch} from './design.js'
 const $=(s,root=document)=>root.querySelector(s),all=(s,root=document)=>[...root.querySelectorAll(s)]
@@ -16,9 +19,10 @@ const statuses=['Новый','Подтверждён','В работе','Гот�
 const brand='<div class="brand"><img src="../favicon.svg" width="38" height="38" alt="">Наталья Борисова</div>'
 function notice(text){
   const node=$('#message');node.textContent=text
+  if(node.hidePopover&&node.matches(':popover-open'))node.hidePopover()
   if(node.showPopover){if(!node.matches(':popover-open'))node.showPopover()}
   else{(extra.open?extra:sheet.open?sheet:document.body).append(node);node.hidden=false}
-  clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>node.hidePopover?node.hidePopover():node.hidden=true,4800)
+  clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>node.hidePopover?node.hidePopover():node.hidden=true,text.length<42?2300:5200)
 }
 const alertNode=$('#message')
 alertNode.popover='manual'
@@ -27,14 +31,15 @@ function download(data,name){
   const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=name;a.click()
   setTimeout(()=>URL.revokeObjectURL(a.href),30000)
 }
-function backup(){
+async function backup(){
   if(!snapshot())return notice('В блокноте пока нет записей')
-  download(new Blob([snapshot()],{type:'application/json'}),'Торты-'+iso(new Date())+'.json')
+  const data=await bundle(db)
+  download(new Blob([data],{type:'application/json'}),'Торты-'+iso(new Date())+'.json')
 }
 function gate(){
   app.innerHTML=`<section class="gate"><div class="cover"><img src="../img/g39.jpg" alt="Розовый торт с короной"></div>
     <form id="open">${brand}<h1>Моя кондитерская</h1>
-    <p>Планируйте заказы, считайте прибыль и подбирайте дизайн торта по описанию.</p>
+    <p>Заказы, прибыль и три варианта торта по вашему описанию.</p>
     <label>Пароль режима мастера<input id="pass" type="password" required autocomplete="current-password"></label>
     <button class="primary">Открыть блокнот</button>
     <div role="alert"></div>
@@ -50,17 +55,19 @@ function gate(){
     }
     $('#pass').value=''
     home()
+    if(imported)notice('Новых заявок с сайта · '+imported)
   }
 }
 async function commit(change,after){
   if(writing)return
   writing=true
-  const submit=$('.actions .primary',extra.open?extra:sheet);if(submit)submit.disabled=true
+  const dialog=extra.open?extra:sheet
+  dialog.inert=true
   try{
-    const next=structuredClone(db);change(next);await save(next);db=next
+    const next=structuredClone(db);await change(next);await save(next);db=next
   }catch(err){
-    notice(err.name==='QuotaExceededError'?'Нет места. Скачайте копию и освободите место.':err.message);return
-  }finally{writing=false;if(submit)submit.disabled=false}
+    notice(err.name==='Error'?err.message:'Не сохранено. Проверьте подключение и повторите.');return
+  }finally{writing=false;dialog.inert=false}
   after();notice('Сохранено на сервере')
 }
 const put=(db,key,item)=>db[key]=[item,...db[key].filter(x=>x.id!==item.id)]
@@ -71,15 +78,22 @@ const field=(key,label,value,props='')=>`<label>${label}<input name="${key}" val
 const num=(k,l,v,props='')=>field(k,l,v,'type="number" step="0.01" max="99999999" inputmode="decimal" placeholder="0" '+(props.includes('min=')?'':'min="0" ')+props)
 const memo=(k,l,v)=>`<label>${l}<textarea name="${k}" rows="2" maxlength="3000">${esc(v)}</textarea></label>`
 function home(){
-  app.innerHTML=`<header>${brand}<nav>${['Заказы','Заказчики','Рецепты','Покупки'].map(n=>btn(n,n,n===tab?'active':'')).join('')}</nav>${btn('lock','Выйти','link')}</header>
-    <main></main><footer><small>Чтобы увидеть изменения с другого устройства, войдите заново.</small>${btn('copy','Скачать копию','link')}<label class="link">Восстановить<input type="file" accept=".json" hidden id="load"></label></footer>`
-  $('nav').onclick=e=>{if(e.target.id){tab=e.target.id;day='';home()}}
+  app.innerHTML=`<header>${brand}<nav>${navigation(tab)}</nav><div class="tools">${btn('sync','Обновить','link')}${btn('lock','Выйти','link')}</div></header>
+    <main></main><footer><small>Новые заявки и изменения с другого устройства появятся после обновления.</small>${btn('copy','Скачать копию','link')}<label class="link">Восстановить<input type="file" accept=".json" hidden id="load"></label></footer>`
+  $('nav').onclick=e=>{const b=e.target.closest('button');if(b){tab=b.id;day='';home();scrollTo(0,0)}}
+  $('#sync').onclick=async e=>{
+    if(writing||sheet.open||extra.open)return
+    writing=true;app.inert=true;e.target.textContent='Загрузка…'
+    try{db=await refresh();home();notice(imported?'Новых заявок с сайта · '+imported:'Данные обновлены')}
+    catch{notice('Не удалось обновить блокнот. Войдите заново.')}
+    finally{app.inert=false;writing=false;e.target.textContent='Обновить'}
+  }
   $('#lock').onclick=()=>{app.replaceChildren();location.reload()}
-  $('#copy').onclick=backup
+  $('#copy').onclick=()=>backup().catch(()=>notice('Копия не создана. Проверьте соединение.'))
   $('#load').onchange=async e=>{
     const f=e.target.files[0];if(!f)return
     if(!confirm('Заменить все записи копией? Сначала скачается текущая версия.'))return
-    backup()
+    if(snapshot())try{await backup()}catch{notice('Не удалось создать копию. Данные не изменены.');return}
     extra.innerHTML=`<form><h2>Восстановить копию</h2>${field('pwd','Пароль от файла','','type="password" required autocomplete="off"')}<button class="primary">Открыть</button>${btn('stop','Отмена')}</form>`
     extra.showModal();$('#stop').onclick=()=>extra.close()
     $('form',extra).onsubmit=async ev=>{
@@ -90,6 +104,7 @@ function home(){
     }
   }
   if(tab==='Заказы'||tab==='Покупки')agenda()
+  else if(tab==='Финансы')report(db.orders,month,m=>{month=m;home()})
   else directory()
 }
 function agenda(){
@@ -99,9 +114,14 @@ function agenda(){
   const list=db.orders.filter(o=>o.date.startsWith(month)).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))
   const selected=list.filter(o=>!day||o.date===day)
   const active=selected.filter(o=>o.status!=='Отменён')
-  const sum=fn=>rub(active.reduce((s,o)=>s+fn(o),0))
-  const groceriesList=groceries(active.filter(o=>o.status!=='Выдан'))
+  const firm=active.filter(o=>o.status!=='Новый')
+  const sum=fn=>rub(firm.reduce((s,o)=>s+fn(o),0))
+  const groceriesList=groceries(firm.filter(o=>o.status!=='Выдан'))
+  const fresh=db.orders.filter(o=>o.lead&&o.status==='Новый').sort((a,b)=>a.date.localeCompare(b.date))
+  const upcoming=db.orders.filter(o=>!['Выдан','Отменён'].includes(o.status)&&o.date>=today).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))[0]
+  const focus=fresh[0]||upcoming
   $('main').innerHTML=`<div class="heading"><h1>${tab}</h1>${btn('add','+ Заказ','primary')}</div>
+  ${!shop&&focus?`<button class="focus" data-order="${esc(focus.id)}"><i class="dateBadge">${Number(focus.date.slice(-2))}<small>${new Date(focus.date+'T12:00').toLocaleString('ru-RU',{month:'short'}).replace('.','')}</small></i><span><small>${fresh.length?'Новых заявок с сайта · '+fresh.length:'Заказ на очереди'}</small><strong>${esc(focus.title)} · ${esc(person(focus.client)?.name)}</strong></span><b>${esc(focus.time||'')}<small>Открыть ›</small></b></button>`:''}
   <div class="layout"><aside>
     <div class="month">${btn('prev','‹')}<strong>${first.toLocaleDateString('ru-RU',{month:'long',year:'numeric'}).replace(' г.','')}</strong>${btn('next','›')}</div>
     <div class="cal">${'Пн Вт Ср Чт Пт Сб Вс'.split(' ').map(x=>'<small>'+x+'</small>').join('')}${'<i></i>'.repeat(offset)}
@@ -112,20 +132,35 @@ function agenda(){
     <div class="line">${btn('today','Сегодня','link')}${btn('month','Весь месяц',day?'link':'active')}</div>
   </aside><section>
   <h2>${day?dateLabel(day):'За весь месяц'} · ${selected.length}</h2>
-  ${shop?`<p>Для всех заказов до выдачи. Одинаковые продукты в одних единицах складываются.</p>
+  ${shop?`<p>Для подтверждённых заказов до выдачи. Одинаковые продукты в одних единицах складываются.</p>
     <div class="paper">${groceriesList.map(r=>`<label class="grocery"><input type="checkbox">${esc(r.name)}<b>${fmt(r.qty)} ${esc(r.unit)}</b></label>`).join('')||'Добавьте продукты в расчёт заказа.'}</div>
     ${groceriesList.length?btn('list','Скачать список'):''}`:
-    `<div class="summary">${[['Сумма',sum(o=>amt(o.price))],['Затраты',sum(o=>totals(o).total)],['Прибыль',sum(o=>totals(o).profit)]].map(([l,v])=>`<div>${l}<b>${v}</b></div>`).join('')}</div>
-    <small>План по всем заказам без отменённых. Учтены только указанные расходы.</small>
-    ${selected.length?selected.map(o=>`<button class="order" data-order="${esc(o.id)}"><span>${dateLabel(o.date)}<small>${esc(o.time)}</small></span><span>${esc(o.title)}<small>${esc(person(o.client)?.name)} · ${esc(o.status)}</small></span><span>${rub(amt(o.price))}<small>Осталось ${rub(totals(o).left)}</small></span></button>`).join(''):`<div class="empty"><img src="../img/g02.jpg" alt=""><div><h3>Здесь пока нет заказов</h3><p>Выберите день и добавьте торт. В карточке можно рассчитать расходы и подобрать дизайн.</p>${btn('first','Создать заказ','link')}</div></div>`}`}
+    `<div class="summary">${[['План',sum(o=>amt(o.price))],['Затраты',sum(o=>totals(o).total)],['Прибыль',sum(o=>totals(o).profit)]].map(([l,v])=>`<div>${l}<b>${v}</b></div>`).join('')}</div>
+    <small>План без новых и отменённых заказов. Учитываются внесённые расходы.</small>
+    ${selected.length?`<div class="filters"><input type="search" id="findOrder" placeholder="Торт, заказчик, телефон"><select id="state" aria-label="Фильтр по статусу"><option value="">Все статусы</option>${options('',statuses)}</select></div><small id="found"></small>`:''}
+    ${selected.length?selected.map(o=>`<button class="order" data-order="${esc(o.id)}"><span>${dateLabel(o.date)}<small>${esc(o.time)}</small></span><span>${esc(o.title)}<small>${esc(person(o.client)?.name)} · <em>${esc(o.status)}</em>${o.lead?' · Сайт':''}</small></span><span>${o.price===''?'Уточнить':rub(amt(o.price))}<small>${o.status==='Отменён'?'':o.price===''?'цену':totals(o).left?'Осталось '+rub(totals(o).left):'Оплачено'}</small></span></button>`).join(''):`<div class="empty"><img src="../img/g02.jpg" alt=""><div><h3>Здесь пока нет заказов</h3><p>Выберите день и добавьте торт. В карточке можно рассчитать расходы и подобрать дизайн.</p>${btn('first','Создать заказ','link')}</div></div>`}`}
     </section></div>`
   const choose=v=>{day=v;if(v)month=v.slice(0,7);agenda()}
   for(const [id,n] of [['prev',-1],['next',1]])$('#'+id).onclick=()=>{month=iso(new Date(year,m+n,1)).slice(0,7);choose('')}
+  $('#prev').ariaLabel='Предыдущий месяц';$('#next').ariaLabel='Следующий месяц'
   $('#today').onclick=()=>choose(iso(new Date()));$('#month').onclick=()=>choose('')
   all('[data-date]').forEach(b=>b.onclick=()=>choose(b.dataset.date===day?'':b.dataset.date))
   $('#add').onclick=()=>order()
   if($('#first'))$('#first').onclick=()=>order()
   all('[data-order]').forEach(b=>b.onclick=()=>order(db.orders.find(o=>o.id===b.dataset.order)))
+  if($('#findOrder')){
+    const filter=()=>{
+      let count=0
+      const value=$('#findOrder').value.toLowerCase().trim()
+      all('.order').forEach((el,i)=>{
+        const o=selected[i],p=person(o.client)
+        el.hidden=!(o.title+' '+(p?.name||'')+' '+(p?.phone||'')).toLowerCase().includes(value)||Boolean($('#state').value&&$('#state').value!==o.status)
+        if(!el.hidden)count++
+      })
+      $('#found').textContent=count===selected.length?'':'Найдено · '+count+'. Суммы выше за весь выбранный период.'
+    }
+    $('#findOrder').oninput=filter;$('#state').onchange=filter
+  }
   if($('#list'))$('#list').onclick=()=>download(new Blob([groceriesList.map(r=>r.name+' — '+fmt(r.qty)+' '+r.unit).join('\n')],{type:'text/plain;charset=utf-8'}),'Покупки-'+(day||month)+'.txt')
 }
 function directory(){
@@ -245,11 +280,12 @@ function recipe(existing){
   }
 }
 function order(existing,customer){
-  const o=structuredClone(existing||{id:uid(),client:customer,date:day||(month===today.slice(0,7)?today:month+'-01'),status:statuses[0],rows:[],weight:1})
+  const o=structuredClone(existing||{id:uid(),client:customer,date:day||(month===today.slice(0,7)?today:month+'-01'),status:statuses[1],rows:[],weight:1})
   const d=o.design??{style:1,color:'auto',tiers:1,variant:null}
-  const form=modal(sheet,existing?'Заказ':'Новый заказ',`
+  const form=modal(sheet,existing?(o.lead?'Заявка с сайта':'Заказ'):'Новый заказ',`
     <div id="tabs">${['Детали','Расчёт','Дизайн'].map((l,i)=>btn('tab'+i,l)).join('')}</div>
     <section class="pane">
+      ${o.lead&&o.status==='Новый'?'<p class="tip">Проверьте вес и цену. После согласования выберите статус «Подтверждён», чтобы добавить заказ в план.</p>':''}
       ${field('title','Торт или десерт',o.title,'required maxlength="120" placeholder="Например, Сникерс на юбилей"')}
       <div class="line"><label>Заказчик<select name="client" required></select></label>${btn('person','+ Заказчик')}</div>
       <div class="grid">${field('date','Дата выдачи',o.date,'type="date" required min="2000-01-01" max="2099-12-31"')}${field('time','Время',o.time,'type="time"')}</div>
@@ -266,17 +302,18 @@ function order(existing,customer){
       <div class="grid">${[['decor','Декор'],['box','Упаковка'],['travel','Доставка'],['work','Работа'],['other','Прочее и налоги']].map(([k,l])=>num(k,l+', ₽',o[k])).join('')}</div>
     </section>
     <section class="pane">
-      <h3>Эскиз для заказчика</h3>
-      <p>Небольшая нейросеть подберёт стиль по описанию. Можно выбрать его и вручную.</p>
-      <div class="line">${field('prompt','Какой нужен торт?',d.prompt,'maxlength="240" placeholder="Свадьба, жемчуг и кружево"')}${btn('ai','Подобрать с ИИ','primary')}</div>
+      <h3>Дизайн торта</h3>
+      <div class="line">${field('prompt','Какой нужен торт?',d.prompt,'maxlength="240" placeholder="Свадьба, жемчуг и кружево"')}${btn('ai','Подобрать стиль')}</div>
       <div class="grid"><label>Стиль<select name="style">${signup(d.style,styles.map(([n],i)=>[i,n]))}</select></label>
       <label>Цвет<select name="color">${signup(d.color,Object.entries(palettes))}</select></label></div>
       <div class="grid"><label>Ярусов<select name="tiers">${options(d.tiers,[1,2,3])}</select></label>${field('caption','Надпись',d.caption,'maxlength="36"')}</div>
-      <p id="choice"></p><div class="sketches">${[0,1,2].map(i=>`<button type="button" aria-label="Вариант ${i+1}"><canvas></canvas><span></span></button>`).join('')}</div>
+      ${studioMarkup}
+      <h3>Быстрые эскизы</h3><p id="choice"></p><div class="sketches">${[0,1,2].map(i=>`<button type="button" aria-label="Вариант ${i+1}"><canvas></canvas><span></span></button>`).join('')}</div>
       <canvas id="large" hidden></canvas><div class="line">${btn('png','Скачать эскиз')}${btn('clear','Убрать выбор','link')}</div>
       <h3>Примеры из ваших работ</h3><div id="examples"></div>
     </section>
     <div class="summary" id="totals"></div>`,'Сохранить заказ',existing?()=>removeItem(sheet,'orders',o.id):null)
+  const studio=attachStudio(sheet,o,d,notice,download,suggest)
   const input=k=>form.querySelector(`[name="${k}"]`)
   const clients=id=>input('client').innerHTML='<option value="">Выберите заказчика</option>'+signup(id,db.people.map(p=>[p.id,p.name+' '+p.phone]))
   clients(o.client)
@@ -306,6 +343,7 @@ function order(existing,customer){
     draw();sheet.dataset.dirty='1';$('#choose').value=''
   }
   function preview(){
+    studio.update()
     const style=styles[d.style]
     $('#choice').textContent=style[0]+' · '+(d.variant==null?'Нажмите на понравившийся вариант':'Выбран вариант '+(d.variant+1))
     all('.sketches button').forEach((b,i)=>{
@@ -321,13 +359,14 @@ function order(existing,customer){
   preview()
   $('#clear').onclick=()=>{d.variant=null;preview();sheet.dataset.dirty='1'}
   $('#png').onclick=()=>$('#large').toBlob(blob=>download(blob,'Эскиз.png'))
-  $('#ai').onclick=async e=>{
+  $('#ai').onclick=suggest
+  async function suggest(){
     if(!input('prompt').value.trim())return notice('Опишите повод или декор')
-    const button=e.target;button.disabled=true
+    const button=$('#ai');button.disabled=true
     try{
       const prompt=input('prompt').value
       const style=await predict(prompt)
-      const tone=[[/розов|пудр/i,'pink'],[/голуб|син[еия]/i,'blue'],[/фисташ|мятн|зел[её]н/i,'mint'],[/сирен|лаванд|фиолет/i,'purple'],[/айвори|молочн|белы/i,'cream'],[/коричнев/i,'dark']].find(([pattern])=>pattern.test(prompt))
+      const tone=[[/розов|пудр/i,'pink'],[/голуб(?!ик)|син[еия]/i,'blue'],[/фисташ|мятн|зел[её]н/i,'mint'],[/сирен|лаванд|фиолет/i,'purple'],[/айвори|молочн|белы/i,'cream'],[/коричнев/i,'dark']].find(([pattern])=>pattern.test(prompt))
       if(!button.isConnected)return
       if(tone){d.color=tone[1];input('color').value=d.color}
       if(/двухъярус|два яруса|2 яруса/i.test(prompt))d.tiers=2
@@ -341,22 +380,25 @@ function order(existing,customer){
   }
   form.oninput=e=>{
     const k=e.target.name
+    if(['style','tiers','color'].includes(k))d.manualStyle=true
     if(k==='weight')input('portion').value=e.target.value
     if(['style','color','caption','prompt','tiers'].includes(k)){
       d[k]=['style','tiers'].includes(k)?Number(e.target.value):e.target.value
-      if(k!=='prompt')preview()
+      if(k!=='prompt')preview();else studio.update()
     }
     update()
   }
   form.noValidate=true
   form.onsubmit=e=>{
     e.preventDefault();update()
+    input('weight').required=input('status').value!=='Новый'&&input('status').value!=='Отменён'
+    input('price').required=input('weight').required
     const bad=$(':invalid',form)
     if(bad){show(all('.pane').indexOf(bad.closest('.pane')));bad.reportValidity();return}
     if(!o.title.trim()){show(0);return notice('Укажите название заказа')}
     if(amt(o.paid)>amt(o.price)){show(0);return notice('Полученная сумма больше цены заказа')}
     o.design=d
-    commit(next=>put(next,'orders',o),()=>{sheet.close();tab='Заказы';month=o.date.slice(0,7);day=o.date;home()})
+    commit(async next=>{await studio.store();put(next,'orders',structuredClone(o))},()=>{sheet.close();tab='Заказы';month=o.date.slice(0,7);day=o.date;home()})
   }
 }
 window.addEventListener('beforeunload',e=>{
