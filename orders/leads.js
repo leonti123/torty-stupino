@@ -14,6 +14,6 @@ export function absorb(db,items=[]){
       x.contact&&'Связь · '+x.contact,x.calc,x.comment].filter(Boolean).join('\n')
     db.orders.unshift({id:crypto.randomUUID(),lead:x.id,client:p.id,title:x.what.slice(0,120),status:'Новый',
       time:x.time,date:x.date,weight:w?Number(w[1].replace(',','.'))/(w[2]==='г'?1000:1):'',
-      price,paid:'',rows:[],note:note.slice(0,3000)})
+      price,paid:'',rows:[],number:x.number,get:x.get==='delivery'?'доставка':'самовывоз',address:x.get==='delivery'?x.address:'',remind:true,note:note.slice(0,3000)})
   }
 }

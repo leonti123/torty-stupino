@@ -1,4 +1,4 @@
-import {absorb} from './leads.js'
+import {absorb} from './leads.js?v=5'
 // The only persistent value is a password-encrypted snapshot. No customer data in URLs or analytics.
 const enc=new TextEncoder()
 let key,salt,previous
@@ -100,6 +100,7 @@ export async function generate(args){
   usage=result.usage
   return result.image
 }
+export const remind=args=>request('remind',args)
 async function mediaKey(bytes){
   return crypto.subtle.importKey('raw',bytes,'AES-GCM',false,['encrypt','decrypt'])
 }
@@ -118,6 +119,8 @@ export async function readImage(ref,box){
 function* photos(db){
   for(const o of db.orders){
     if(o.photo)yield o.photo
+    yield* o.refs||[]
+    yield* o.done||[]
     for(const entry of o.design?.history||[])if(entry.photo)yield entry.photo
   }
 }

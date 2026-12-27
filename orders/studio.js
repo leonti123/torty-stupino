@@ -1,5 +1,5 @@
 import {styles} from './design.js'
-import {addImage,readImage,usage,generate} from './vault.js?v=4'
+import {addImage,readImage,usage,generate} from './vault.js?v=5'
 export const studioMarkup=`<section class="studio">
   <button type="button" class="primary" id="createImages">Создать 3 варианта</button>
   <small id="meter"></small>
@@ -26,7 +26,7 @@ export const studioMarkup=`<section class="studio">
   <label class="attach">Загрузить своё фото<input type="file" id="upload" accept="image/*" hidden></label>
   <small>При сохранении заказа останутся все варианты. Перед показом проверьте детали декора.</small>
 </section>`
-async function compress(file){
+export async function compress(file){
   if(!file?.type.startsWith('image/')||file.size>22000000)throw Error()
   const image=await createImageBitmap(file)
   const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d')
