@@ -65,10 +65,12 @@ function heart(x,y){
   stroke('M-112 12 C-55 19 -6 15 13 -7 C0 -55 -43 -21 19 8 C89 -57 24 -57 13 -7 C36 9 63 17 111 10',gold,4);
   ctx.restore();
 }
+// Small lines use the bold cut (T), the script face has none and is outlined.
+const type=(size,face)=>face==='G'?`700 ${size}px T, G, sans-serif`:`${size}px ${face}, G, sans-serif`;
 // Wrap each paragraph independently. Keep the type size until all the
 // available vertical space, including the gaps between blocks, is used.
 function paragraph(text,size,face,width){
-  ctx.font=size+'px '+face+', G, sans-serif';
+  ctx.font=type(size,face);
   const fits=s=>ctx.measureText(s).width<=width;
   const rows=[];
   for(const part of text.split('\n')){
@@ -100,14 +102,20 @@ function paragraph(text,size,face,width){
 }
 function write(block,x,y,color=ink,align='center'){
   const {size,face,step,rows}=block;
-  ctx.font=size+'px '+face+', G, sans-serif';
+  ctx.font=type(size,face);
   ctx.fillStyle=ctx.strokeStyle=color;
-  ctx.lineWidth=size*.012;
+  ctx.lineWidth=size*(face==='B'?.034:.012);ctx.lineJoin='round';
   ctx.textAlign=align;ctx.textBaseline='alphabetic';
   const m=ctx.measureText('Торт Радость 8');
   const first=y-(rows.length-1)*step/2+(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2;
+  // On her own background small dark text may cross ribbons or photo details.
+  if(face!=='C'&&color===ink&&ink!=='#fff5dc'&&(theme==='custom'||(!index&&plain))){
+    ctx.save();ctx.shadowColor='#fff6ec';ctx.shadowBlur=size*.3;
+    for(let k=0;k<2;k++)rows.forEach((s,i)=>ctx.fillText(s,x,first+i*step));
+    ctx.restore();
+  }
   rows.forEach((s,i)=>{
-    if(face==='C')ctx.strokeText(s,x,first+i*step);
+    if(face!=='G')ctx.strokeText(s,x,first+i*step);
     ctx.fillText(s,x,first+i*step);
   });
 }
@@ -216,7 +224,7 @@ function haze(image){
 function backdrop(n,offset=0){
   const raw=!n&&plain;
   const dark=!raw&&theme==='berry';
-  ink=dark?'#fff5dc':'#5f1328';
+  ink=dark?'#fff5dc':'#560a22';
   if(raw||theme==='custom'){
     const source=raw?(photo.raw??=rawSettings(photo.image)):custom;
     cover(source);ctx.save();ctx.globalAlpha=(n||raw?source.light:source.glow)/100;
@@ -630,6 +638,6 @@ document.querySelectorAll('.copy').forEach(button=>button.onclick=async()=>{
 card.addEventListener('contextrestored',draw);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)requestAnimationFrame(draw)});
 select(0);
-Promise.all([original.decode(),berry.decode(),flowers.decode(),...['G','C','B'].map(f=>document.fonts.load('60px '+f,'Торт ABC 8'))])
+Promise.all([original.decode(),berry.decode(),flowers.decode(),...['60px G','60px C','60px B','700 60px T'].map(f=>document.fonts.load(f,'Торт ABC 8'))])
 .then(()=>{loaded=true;setIcon(original);updatePreviews()})
 .catch(()=>{$('notice').textContent='Пример или шрифты не загрузились. Проверьте соединение и обновите страницу.'});
