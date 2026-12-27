@@ -1,7 +1,7 @@
 import {save,unlock,readImage,snapshot,restore,bundle,refresh,imported} from './vault.js?v=5'
 import {attachStudio,studioMarkup} from './studio.js?v=5'
 import {attachPhotos,photosMarkup} from './photos.js?v=5'
-import {wanted,place,remindMarkup,sync,showState,inviteButtons,inviteText} from './remind.js?v=5'
+import {wanted,missed,place,remindMarkup,sync,showState,inviteButtons,inviteText} from './remind.js?v=6'
 import {workbook} from './xlsx.js?v=5'
 import {report} from './reports.js?v=5'
 import {navigation} from './nav.js'
@@ -404,7 +404,7 @@ function order(existing,customer){
       <canvas id="large" hidden></canvas><div class="line">${btn('png','Скачать эскиз')}${btn('clear','Убрать выбор','link')}</div>
       </details><h3>Примеры из ваших работ</h3><div id="examples"></div>
     </section>
-    <div class="summary" id="totals"></div><small id="gap" role="status"></small>`,'Сохранить заказ',existing?()=>commit(async next=>{if(o.bot)await sync(o,person(o.client),today,true).catch(()=>{throw Error('Не удалось отключить напоминание. Повторите удаление.')});next.orders=next.orders.filter(x=>x.id!==o.id)},()=>{sheet.close();home()}):null)
+    <div class="summary" id="totals"></div><small id="gap" role="status"></small>`,'Сохранить заказ',existing?()=>commit(async next=>{if(o.bot)await sync(o,person(o.client),true).catch(()=>{throw Error('Не удалось отключить напоминание. Повторите удаление.')});next.orders=next.orders.filter(x=>x.id!==o.id)},()=>{sheet.close();home()}):null)
   const studio=attachStudio(sheet,o,d,notice,download,suggest)
   const shots=attachPhotos(sheet,extra,o,notice,download)
   const input=k=>form.querySelector(`[name="${k}"]`)
@@ -509,11 +509,12 @@ function order(existing,customer){
     const linked=o.bot?.link
     commit(async next=>{
       await studio.store();await shots.store();failed=false
-      try{o.bot=await sync(o,person(o.client),today)}catch{failed=true}
+      try{o.bot=await sync(o,person(o.client))}catch{failed=true}
       put(next,'orders',structuredClone(o))
     },()=>{
       sheet.close();tab='Заказы';month=o.date.slice(0,7);day=o.date;home()
       if(failed)return 'Заказ сохранён, но напоминание не включилось. Откройте заказ и сохраните ещё раз.'
+      if(!o.bot&&missed(o)&&o.date>=iso(new Date()))return 'Заказ сохранён. До выдачи меньше суток, напоминание уже не придёт. Напишите заказчику сами.'
       if(o.bot&&!linked&&!o.bot.opened)invite(o)
     })
   }
