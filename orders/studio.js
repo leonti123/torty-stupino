@@ -28,13 +28,18 @@ export const studioMarkup=`<section class="studio">
 </section>`
 export async function compress(file,sizes=[1024,800,600],limit=335000){
   if(!file?.type.startsWith('image/')||file.size>22000000)throw Error()
-  const image=await createImageBitmap(file)
+  let image=await createImageBitmap(file),retried=false
   // Some phones return a black JPEG from a GPU canvas, so keep it in memory.
   const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true})
   for(const size of sizes){
     const ratio=Math.min(1,size/Math.max(image.width,image.height))
     canvas.width=Math.max(1,Math.round(image.width*ratio));canvas.height=Math.max(1,Math.round(image.height*ratio))
-    ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height)
+    const draw=()=>{ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height)}
+    draw()
+    // A decoder glitch gives a fully black picture. Decode the file once more before saving it.
+    if(!retried&&ctx.getImageData(0,0,canvas.width,canvas.height).data.every((v,i)=>i%4===3||v===0)){
+      retried=true;image.close();image=await createImageBitmap(file);draw()
+    }
     const result=await new Promise(ok=>canvas.toBlob(ok,'image/jpeg',.84))
     if(result&&result.size<limit){image.close();return result}
   }
