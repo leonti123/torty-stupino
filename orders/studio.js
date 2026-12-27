@@ -29,7 +29,8 @@ export const studioMarkup=`<section class="studio">
 export async function compress(file,sizes=[1024,800,600],limit=335000){
   if(!file?.type.startsWith('image/')||file.size>22000000)throw Error()
   const image=await createImageBitmap(file)
-  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d')
+  // Some phones return a black JPEG from a GPU canvas, so keep it in memory.
+  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true})
   for(const size of sizes){
     const ratio=Math.min(1,size/Math.max(image.width,image.height))
     canvas.width=Math.max(1,Math.round(image.width*ratio));canvas.height=Math.max(1,Math.round(image.height*ratio))
