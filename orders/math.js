@@ -49,7 +49,7 @@ export function parse(text){
     if(u==='кг'||u==='л')qty=round(qty*1000)
     if(u.startsWith('ш'))unit='шт'
     if(u.startsWith('ст')||u.startsWith('ч')){
-      const measures=[[/сахар/i,200,25,8],[/мук/i,160,20,7],[/какао/i,100,15,5],[/вод[аы]|молок/i,250,15,5]].find(a=>a[0].test(name))
+      const measures=[[/сахар/i,200,25,8],[/мук/i,160,20,7],[/какао/i,100,15,5],[/м[её]д/i,325,30,10],[/сметан/i,230,25,10],[/разрыхлител/i,150,15,5],[/вод[аы]|молок/i,250,15,5]].find(a=>a[0].test(name))
       if(!measures){unknown.push(line);continue}
       qty=round(qty*measures[u.startsWith('стак')?1:u.startsWith('ч')?3:2])
       if(measures[1]===250)unit='мл'

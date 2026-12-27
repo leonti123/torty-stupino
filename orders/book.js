@@ -1,11 +1,11 @@
-import {save,unlock,readImage,snapshot,restore,bundle,refresh,imported} from './vault.js?v=5'
-import {attachStudio,studioMarkup} from './studio.js?v=5'
-import {attachPhotos,photosMarkup} from './photos.js?v=5'
-import {wanted,missed,place,remindMarkup,sync,showState,inviteButtons,inviteText} from './remind.js?v=6'
+import {save,unlock,readImage,snapshot,restore,bundle,refresh,imported,readRecipe} from './vault.js?v=6'
+import {attachStudio,studioMarkup,compress} from './studio.js?v=6'
+import {attachPhotos,photosMarkup} from './photos.js?v=6'
+import {wanted,missed,place,remindMarkup,sync,showState,inviteButtons,inviteText} from './remind.js?v=7'
 import {workbook} from './xlsx.js?v=5'
-import {report} from './reports.js?v=5'
+import {report} from './reports.js?v=6'
 import {navigation} from './nav.js'
-import {round,amt,cost,totals,groceries,parse,gaps,incomplete,pantry} from './math.js?v=5'
+import {round,amt,cost,totals,groceries,parse,gaps,incomplete,pantry} from './math.js?v=6'
 import {styles,palettes,predict,sketch} from './design.js'
 const $=(s,root=document)=>root.querySelector(s),all=(s,root=document)=>[...root.querySelectorAll(s)]
 const app=$('#app'),sheet=$('#sheet'),extra=$('#extra')
@@ -324,7 +324,7 @@ async function readPhoto(file){
   }finally{await worker.terminate()}
 }
 const scan=(title='Из фото или текста',extra='')=>`<details><summary>${title}</summary>
-      <p>Печатный рецепт на русском. При первом запуске загрузится около 9 МБ. Фото останется на устройстве.</p>
+      <p>Печатный или рукописный рецепт. Фото уйдёт на распознавание в Cloudflare, снимайте только рецепт, без личных данных.</p>
       <label class="attach">Выбрать фото рецепта<input id="photo" type="file" accept="image/*" hidden></label>
       <small id="ocrStatus"></small><textarea rows="4" id="source" placeholder="Мука 200 г&#10;Сахар 1 стакан&#10;Молоко 250 мл"></textarea>
       ${extra}${btn('parse','Разобрать и добавить')}
@@ -335,7 +335,15 @@ function attachScan(add){
     const status=$('#ocrStatus'),source=$('#source')
     status.textContent='Читаю рецепт…';e.target.disabled=true
     try{
-      const text=await readPhoto(f)
+      let text
+      try{
+        const blob=await compress(f,[1600,1280,1024],950000)
+        const data=await new Promise((ok,fail)=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.onerror=fail;r.readAsDataURL(blob)})
+        text=(await readRecipe(data)).text
+      }catch{
+        status.textContent='Сервис распознавания недоступен. Читаю на устройстве, только печатный текст…'
+        text=await readPhoto(f)
+      }
       source.value=text
       status.textContent=text.trim()?'Проверьте текст, затем нажмите «Разобрать и добавить».':'Текст не найден. Попробуйте более чёткое фото.'
     }catch{status.textContent='Не удалось прочитать. Проверьте соединение или вставьте текст.'}

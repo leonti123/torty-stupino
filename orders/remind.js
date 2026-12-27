@@ -1,4 +1,4 @@
-import {remind} from './vault.js?v=5'
+import {remind} from './vault.js?v=6'
 const active=['Подтверждён','В работе','Готов']
 // The bot sends the last batch at 20:00 Moscow time on the day before.
 export function late(o){

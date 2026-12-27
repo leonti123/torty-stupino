@@ -1,5 +1,5 @@
-import {addImage,readImage} from './vault.js?v=5'
-import {compress} from './studio.js?v=5'
+import {addImage,readImage} from './vault.js?v=6'
+import {compress} from './studio.js?v=6'
 const groups=[['refs','Эскиз или фото от заказчика'],['done','Фото готового торта']]
 export const photosMarkup=`<h3>Фото к заказу</h3><div class="grid shots">${groups.map(([key,label])=>`<div data-shots="${key}">
   <b>${label}</b><div class="pics"></div><label class="attach">+ Добавить фото<input type="file" accept="image/*" multiple hidden></label></div>`).join('')}</div>`

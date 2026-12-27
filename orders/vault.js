@@ -19,7 +19,7 @@ export const snapshot=()=>previous
 async function request(action,fields={}){
   const res=await fetch('https://nb-book.leontiweb.ru/'+action,{
     method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',credentials:'omit',
-    body:JSON.stringify({auth,...fields}),signal:AbortSignal.timeout(action==='generate'?95000:25000)
+    body:JSON.stringify({auth,...fields}),signal:AbortSignal.timeout(action==='generate'?95000:action==='recipe'?50000:25000)
   })
   if(action==='generate'&&!res.ok){
     if(res.status===429){usage.used=usage.limit;throw Error('Лимит на сегодня исчерпан.')}
@@ -100,6 +100,7 @@ export async function generate(args){
   usage=result.usage
   return result.image
 }
+export const readRecipe=image=>request('recipe',{image})
 export const remind=args=>request('remind',args)
 async function mediaKey(bytes){
   return crypto.subtle.importKey('raw',bytes,'AES-GCM',false,['encrypt','decrypt'])

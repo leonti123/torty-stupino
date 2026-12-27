@@ -1,5 +1,5 @@
 import {styles} from './design.js'
-import {addImage,readImage,usage,generate} from './vault.js?v=5'
+import {addImage,readImage,usage,generate} from './vault.js?v=6'
 export const studioMarkup=`<section class="studio">
   <button type="button" class="primary" id="createImages">Создать 3 варианта</button>
   <small id="meter"></small>
@@ -26,16 +26,16 @@ export const studioMarkup=`<section class="studio">
   <label class="attach">Загрузить своё фото<input type="file" id="upload" accept="image/*" hidden></label>
   <small>При сохранении заказа останутся все варианты. Перед показом проверьте детали декора.</small>
 </section>`
-export async function compress(file){
+export async function compress(file,sizes=[1024,800,600],limit=335000){
   if(!file?.type.startsWith('image/')||file.size>22000000)throw Error()
   const image=await createImageBitmap(file)
   const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d')
-  for(const size of [1024,800,600]){
+  for(const size of sizes){
     const ratio=Math.min(1,size/Math.max(image.width,image.height))
     canvas.width=Math.max(1,Math.round(image.width*ratio));canvas.height=Math.max(1,Math.round(image.height*ratio))
     ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height)
     const result=await new Promise(ok=>canvas.toBlob(ok,'image/jpeg',.84))
-    if(result&&result.size<335000){image.close();return result}
+    if(result&&result.size<limit){image.close();return result}
   }
   image.close();throw Error()
 }

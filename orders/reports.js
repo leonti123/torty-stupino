@@ -1,4 +1,4 @@
-import {amt,totals,round,incomplete} from './math.js?v=5'
+import {amt,totals,round,incomplete} from './math.js?v=6'
 const sum=(a,f)=>round(a.reduce((s,o)=>s+f(o),0))
 const revenue=a=>sum(a,o=>amt(o.price)),paid=a=>sum(a,o=>amt(o.paid))
 const money=n=>n.toLocaleString('ru-RU')+' ₽'
