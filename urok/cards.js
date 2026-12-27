@@ -5,9 +5,17 @@ const template = [
   ['Торт', ['Заголовок','Подпись'], ['Торт на юбилей','Со свежей клубникой']],
   ['Праздник',['Заголовок','Праздник','Подпись'],['Торты','на 8 Марта','Подарите любимым сладкое настроение!']],
   ['Детали',['Первая строка','Вторая строка','Третья строка','Четвёртая строка'],['Нежный крем','Любимая начинка','Цветочный декор','Подарок к 8 Марта']],
-  ['Заказы',['Заголовок','Дата или повод','Уточнение','Как заказать','Контакт'],['Принимаю заказы','к 8 Марта','Количество мест ограничено','Напишите мне в сообщения','tortystupino.ru']]
+  ['Заказы',['Заголовок','Дата или повод','Уточнение','Как заказать','Контакт'],['Принимаю заказы','к 8 Марта','Количество мест ограничено','Напишите мне в сообщения группы или звоните\n8985-816-35-53','tortystupino.ru']]
 ];
+// The call to action and the site stay on the order card. Edits are kept on the device.
+const contacts=3,pinned=i=>index===contacts&&i>2;
+const keep={
+  read(){try{return JSON.parse(localStorage.getItem('urok-contacts'))||[]}catch{return []}},
+  write(lines){try{lines?localStorage.setItem('urok-contacts',JSON.stringify(lines)):localStorage.removeItem('urok-contacts')}catch{}}
+};
 const defaults=template.map(t=>t[2].slice()),undo=[];
+keep.read().slice(0,2).forEach((s,i)=>{if(typeof s==='string'&&s.trim())template[contacts][2][3+i]=s});
+let editPinned=false;
 const load=src=>Object.assign(new Image(),{src});
 const original=load('../img/g01.jpg'), berry=load('assets/berry.png'), flowers=load('assets/flowers.jpg');
 const settings=image=>({image,zoom:100,top:50,left:50,light:85,glow:85});
@@ -342,28 +350,58 @@ $('photoTab').onclick=()=>editText(false);
 $('next').onclick=$('textTab').onclick=()=>editText(true);
 function fields(){
   const panel=$('fields');panel.replaceChildren();
+  const lines=template[index][2];
   template[index][1].forEach((name,i)=>{
+    if(pinned(i)&&!editPinned)return;
     const label=document.createElement('label'),input=document.createElement('textarea');
     label.textContent=name;
     input.rows=2;
     input.value=template[index][2][i];
     input.oninput=()=>{
       template[index][2][i]=input.value;
+      if(pinned(i))keep.write(lines.slice(3));
       $('notice').textContent='';
       draw();requestAnimationFrame(revealField);
     };
     label.append(input);panel.append(label);
   });
+  const box=$('pinned');box.replaceChildren();box.hidden=index!==contacts;
+  if(box.hidden)return;
+  const note=document.createElement('p'),row=document.createElement('div');
+  const action=(text,run)=>{
+    const button=document.createElement('button');
+    button.type='button';button.textContent=text;button.onclick=()=>{run();fields();draw()};row.append(button);
+  };
+  row.className='inline';
+  if(editPinned){
+    note.textContent='Новый текст сохранится на этом устройстве.';
+    action('Закончить',()=>editPinned=false);
+    action('Вернуть прежние строки',()=>{lines.splice(3,2,...defaults[contacts].slice(3));keep.write()});
+  }else{
+    const text=document.createElement('div');
+    note.textContent='Всегда на открытке';
+    text.className='lines';text.textContent=lines.slice(3).filter(s=>s.trim()).join('\n');
+    box.append(note,text);
+    action('Изменить',()=>editPinned=true);
+  }
+  if(editPinned)box.append(note);
+  box.append(row);
+}
+// Leaving a field changes the layout on phones. Hold the focus until the click,
+// otherwise the button moves away from under the finger.
+for(const id of ['pinned','clear','undo']){
+  $(id).addEventListener('mousedown',e=>e.preventDefault());
+  $(id).addEventListener('click',()=>document.activeElement?.blur(),true);
 }
 function select(n){
-  index=n;
+  index=n;editPinned=false;
   $('sliders').hidden=true;$('adjust').setAttribute('aria-expanded','false');
   $('notice').textContent='';
   document.querySelectorAll('nav button').forEach((el,i)=>pressed(el,i===index));
   fields();sync();editText(false);
 }
-$('clear').onclick=()=>{undo[index]=template[index][2].slice();template[index][2].fill('');fields();draw()};
-$('undo').onclick=()=>{template[index][2]=(undo[index]||defaults[index]).slice();undo[index]=null;fields();draw()};
+$('clear').onclick=()=>{undo[index]=template[index][2].slice();template[index][2]=template[index][2].map((s,i)=>pinned(i)?s:'');fields();draw()};
+$('undo').onclick=()=>{template[index][2]=(undo[index]||defaults[index]).map((s,i)=>pinned(i)?template[index][2][i]:s);undo[index]=null;fields();draw()};
 function updatePreviews(){
   template.forEach((_,n)=>{
     const thumb=document.querySelectorAll('nav canvas')[n];

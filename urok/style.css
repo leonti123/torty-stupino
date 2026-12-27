@@ -176,3 +176,7 @@ body:has(#fields :focus) #textPanel>p:first-of-type{display:none}
 body:has(#fields :focus) #fields textarea{max-height:min(140px,calc(var(--vh) * .28))}
 body:has(#fields :focus) #finish{z-index:2;border-radius:8px;background:#fbe8e9}
 }
+
+#pinned{margin-top:10px;border:1px solid var(--line);border-radius:9px;background:#fbe8e9;padding:10px 12px 2px}
+#pinned p{margin:0;font-size:13px}
+#pinned .lines{white-space:pre-line;font-size:15px;line-height:1.4;margin-top:3px}
