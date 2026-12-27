@@ -6,6 +6,27 @@ export function totals(o){
   const total=round(materials+['decor','box','travel','work','other'].reduce((a,k)=>a+amt(o[k]),0))
   return {materials,total,profit:round(amt(o.price)-total),left:round(amt(o.price)-amt(o.paid))}
 }
+const blank=v=>String(v??'').trim()===''
+export const gaps=o=>o.rows.filter(r=>blank(r.price)).length
+export const incomplete=o=>gaps(o)>0||totals(o).total===0
+const same=s=>String(s??'').toLowerCase().replaceAll('ё','е').replace(/\s+/g,' ').trim()
+// The latest price typed for each product, across recipes and orders.
+export function pantry(db){
+  const map=new Map()
+  for(const r of [...db.recipes,...db.orders].flatMap(x=>x.rows)){
+    const key=same(r.name),old=map.get(key)
+    if(key&&!blank(r.price)&&(!old||(r.at||0)>(old.at||0)))map.set(key,r)
+  }
+  return {
+    names:[...map.values()].map(r=>r.name.trim()).sort((a,b)=>a.localeCompare(b,'ru')),
+    find:name=>map.get(same(name)),
+    // Fill an empty price or replace one that was typed earlier.
+    fresh(r){
+      const k=map.get(same(r.name))
+      return k&&k.unit===r.unit&&(blank(r.price)||(k.at||0)>(r.at||0))?{...r,pack:k.pack,price:k.price,at:k.at}:r
+    }
+  }
+}
 export function groceries(list){
   const map=new Map()
   for(const order of list)for(const r of order.rows){

@@ -1,8 +1,8 @@
 import {save,unlock,readImage,snapshot,restore,bundle,refresh,imported} from './vault.js?v=4'
 import {attachStudio,studioMarkup} from './studio.js?v=4'
-import {report} from './reports.js'
+import {report} from './reports.js?v=5'
 import {navigation} from './nav.js'
-import {round,amt,cost,totals,groceries,parse} from './math.js'
+import {round,amt,cost,totals,groceries,parse,gaps,incomplete,pantry} from './math.js?v=5'
 import {styles,palettes,predict,sketch} from './design.js'
 const $=(s,root=document)=>root.querySelector(s),all=(s,root=document)=>[...root.querySelectorAll(s)]
 const app=$('#app'),sheet=$('#sheet'),extra=$('#extra')
@@ -132,6 +132,7 @@ function agenda(){
   const active=selected.filter(o=>o.status!=='Отменён')
   const firm=active.filter(o=>o.status!=='Новый')
   const sum=fn=>rub(firm.reduce((s,o)=>s+fn(o),0))
+  const unsure=firm.filter(incomplete).length
   const groceriesList=groceries(firm.filter(o=>o.status!=='Выдан'))
   const fresh=db.orders.filter(o=>o.lead&&o.status==='Новый').sort((a,b)=>a.date.localeCompare(b.date))
   const upcoming=db.orders.filter(o=>!['Выдан','Отменён'].includes(o.status)&&o.date>=today).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))[0]
@@ -152,7 +153,7 @@ function agenda(){
     <div class="paper">${groceriesList.map(r=>`<label class="grocery"><input type="checkbox">${esc(r.name)}<b>${fmt(r.qty)} ${esc(r.unit)}</b></label>`).join('')||'Добавьте продукты в расчёт заказа.'}</div>
     ${groceriesList.length?btn('list','Скачать список'):''}`:
     `<div class="summary">${[['План',sum(o=>amt(o.price))],['Затраты',sum(o=>totals(o).total)],['Прибыль',sum(o=>totals(o).profit)]].map(([l,v])=>`<div>${l}<b>${v}</b></div>`).join('')}</div>
-    <small>План без новых и отменённых заказов. Расходы по записям.</small>
+    <small>План без новых и отменённых заказов. ${unsure?'Заказов с неполными расходами · '+unsure+', прибыль пока завышена.':'Расходы по записям.'}</small>
     ${selected.length?`<div class="filters"><input type="search" id="findOrder" placeholder="Торт, заказчик, телефон"><select id="state" aria-label="Фильтр по статусу"><option value="">Все статусы</option>${options('',statuses)}</select></div><small id="found"></small>`:''}
     ${selected.length?selected.map(o=>`<button class="order" data-order="${esc(o.id)}"><span>${dateLabel(o.date)}<small>${esc(o.time)}</small></span><span>${esc(o.title)}<small>${esc(person(o.client)?.name)} · <em>${esc(o.status)}</em>${o.lead?' · Сайт':''}</small></span><span>${o.price===''?'Уточнить':rub(amt(o.price))}<small>${o.status==='Отменён'?'':o.price===''?'цену':totals(o).left?'Остаток '+rub(totals(o).left):'Оплачено'}</small></span></button>`).join(''):`<div class="empty"><img src="../img/g02.jpg" alt=""><div><h3>Здесь пока нет заказов</h3><p>Выберите день и добавьте торт. В карточке можно рассчитать расходы и подобрать дизайн.</p>${btn('first','Создать заказ','link')}</div></div>`}`}
     </section></div>`
@@ -214,7 +215,7 @@ function directory(){
   $('#new').onclick=()=>clients?client():recipe()
   const update=()=>{
     const match=db[key].filter(x=>(x.name+' '+(x.phone||'')).toLowerCase().includes($('#search').value.toLowerCase()))
-    $('#results').innerHTML=match.map((x,i)=>`<button class="entry" data-index="${i}"><strong>${esc(x.name)}</strong><small>${clients?esc(x.phone)+' · Заказов '+db.orders.filter(o=>o.client===x.id).length:fmt(amt(x.weight))+' кг · '+rub(totals(x).total)}</small><b>›</b></button>`).join('')||'Здесь пока нет записей'
+    $('#results').innerHTML=match.map((x,i)=>`<button class="entry" data-index="${i}"><strong>${esc(x.name)}</strong><small>${clients?esc(x.phone)+' · Заказов '+db.orders.filter(o=>o.client===x.id).length:fmt(amt(x.weight))+' кг · '+rub(totals(x).total)+(gaps(x)?' · Без цены '+gaps(x):'')}</small><b>›</b></button>`).join('')||'Здесь пока нет записей'
     all('[data-index]').forEach(b=>b.onclick=()=>clients?client(match[b.dataset.index]):recipe(match[b.dataset.index]))
   }
   $('#search').oninput=update;update()
@@ -250,25 +251,34 @@ function client(existing,callback){
     commit(next=>put(next,'people',item),()=>{extra.close();if(callback)callback(item.id);else home()})
   }
 }
+const priceTag=r=>String(r.price??'').trim()===''?'Без цены':rub(cost(r))
 function rowEditor(node,rows,refresh){
+  const known=pantry(db)
   node.innerHTML=rows.map((r,i)=>`<div class="ingredient">
-    ${field('name','Продукт',r.name,'required maxlength="90"')}
+    ${field('name','Продукт',r.name,'required maxlength="90" list="known"')}
     ${num('qty','Нужно',r.qty,'required min="0.01"')}
     <label>Ед.<select name="unit">${options(r.unit,['г','мл','шт'])}</select></label>
     ${num('pack','В пачке',r.pack,'required min="0.01"')}
-    ${num('price','Пачка, ₽',r.price,'required')}
-    <b>${rub(cost(r))}</b><button type="button" class="danger" aria-label="Убрать продукт">×</button></div>`).join('')
+    ${num('price','Пачка, ₽',r.price).replace('placeholder="0"','placeholder="Цена"')}
+    <b>${priceTag(r)}</b><button type="button" class="danger" aria-label="Убрать продукт">×</button></div>`).join('')+`<datalist id="known">${known.names.map(n=>`<option value="${esc(n)}"></option>`).join('')}</datalist>`
   all('.ingredient',node).forEach((el,i)=>{
     el.oninput=e=>{
       rows[i][e.target.name]=e.target.value
-      $('b',el).textContent=rub(cost(rows[i]));refresh()
+      if(['price','pack','unit'].includes(e.target.name))rows[i].at=Date.now()
+      $('b',el).textContent=priceTag(rows[i]);refresh()
+    }
+    $('[name=name]',el).onchange=()=>{
+      const r=rows[i],k=known.find(r.name)
+      if(!k||String(r.price??'').trim()!=='')return
+      for(const key of ['unit','pack','price'])$(`[name=${key}]`,el).value=r[key]=k[key]
+      r.at=k.at;$('b',el).textContent=priceTag(r);refresh()
     }
     $('button',el).onclick=()=>{rows.splice(i,1);sheet.dataset.dirty='1';rowEditor(node,rows,refresh)}
   })
   refresh()
 }
 const newRow=()=>({qty:'',price:'',unit:'г',pack:1000})
-const ingredients='<p>Укажите количество в рецепте, объём пачки в тех же единицах и цену всей пачки.</p><div id="rows"></div>'+btn('row','+ Продукт')
+const ingredients='<p>Укажите количество в рецепте, объём пачки в тех же единицах и цену всей пачки. Цены запоминаются и подставятся в следующий раз.</p><div id="rows"></div>'+btn('row','+ Продукт')
 async function readPhoto(file){
   if(!window.Tesseract)await new Promise((ok,fail)=>{
     const s=document.createElement('script');s.src='ocr/tesseract.min.js';s.onload=ok;s.onerror=fail;document.head.append(s)
@@ -295,7 +305,7 @@ function recipe(existing){
       ${btn('parse','Разобрать и добавить')}
       <p id="unread">Проверьте распознанные строки. Вес ложек и стаканов приблизительный.</p></details>
     ${ingredients}${memo('note','Приготовление',r.note)}<h3 id="cost"></h3>`,'Сохранить рецепт',existing?()=>removeItem(sheet,'recipes',r.id):null)
-  const draw=()=>rowEditor($('#rows'),r.rows,()=>$('#cost').textContent='Продукты на весь рецепт · '+rub(totals(r).total))
+  const draw=()=>rowEditor($('#rows'),r.rows,()=>$('#cost').textContent='Продукты на весь рецепт · '+rub(totals(r).total)+(gaps(r)?'. Без цены · '+gaps(r):''))
   $('#row').onclick=()=>{r.rows.push(newRow());draw();sheet.dataset.dirty='1'}
   $('#photo').onchange=async e=>{
     const f=e.target.files[0];if(!f)return
@@ -310,7 +320,7 @@ function recipe(existing){
   }
   $('#parse').onclick=()=>{
     const {rows,unknown}=parse($('#source').value)
-    r.rows.push(...rows);draw();sheet.dataset.dirty='1'
+    r.rows.push(...rows.map(pantry(db).fresh));draw();sheet.dataset.dirty='1'
     $('#source').value=unknown.join('\n')
     $('#unread').textContent='Добавлено строк · '+rows.length+'. Проверьте количества и цены. '+(unknown.length?'Нераспознанные строки остались в поле.':'Вес ложек и стаканов приблизительный.')
   }
@@ -356,7 +366,7 @@ function order(existing,customer){
       <canvas id="large" hidden></canvas><div class="line">${btn('png','Скачать эскиз')}${btn('clear','Убрать выбор','link')}</div>
       </details><h3>Примеры из ваших работ</h3><div id="examples"></div>
     </section>
-    <div class="summary" id="totals"></div>`,'Сохранить заказ',existing?()=>removeItem(sheet,'orders',o.id):null)
+    <div class="summary" id="totals"></div><small id="gap" role="status"></small>`,'Сохранить заказ',existing?()=>removeItem(sheet,'orders',o.id):null)
   const studio=attachStudio(sheet,o,d,notice,download,suggest)
   const input=k=>form.querySelector(`[name="${k}"]`)
   const clients=id=>input('client').innerHTML='<option value="">Выберите заказчика</option>'+signup(id,db.people.map(p=>[p.id,p.name+' '+p.phone]))
@@ -379,6 +389,8 @@ function order(existing,customer){
     const t=totals(o)
     $('#materials').textContent='Продукты · '+rub(t.materials)
     $('#totals').innerHTML=[['Себестоимость',t.total],['Прибыль',t.profit],['К оплате',t.left]].map(([l,v])=>`<div>${l}<b>${rub(v)}</b></div>`).join('')
+    const empty=gaps(o)
+    $('#gap').textContent=empty?'Продуктов без цены · '+empty+'. Прибыль пока завышена.':t.total===0&&amt(o.price)?'Расходы ещё не внесены, поэтому прибыль равна цене. Заполните вкладку «Расчёт».':''
   }
   const draw=()=>rowEditor($('#rows'),o.rows,update)
   draw()
@@ -388,7 +400,7 @@ function order(existing,customer){
     if(!r)return notice('Сначала выберите рецепт из раздела «Рецепты»')
     const kg=amt(input('portion').value)
     if(kg<=0)return notice('Укажите нужный вес')
-    o.rows.push(...r.rows.map(x=>({...x,qty:round(kg*amt(x.qty)/amt(r.weight))})))
+    o.rows.push(...r.rows.map(pantry(db).fresh).map(x=>({...x,qty:round(kg*amt(x.qty)/amt(r.weight))})))
     draw();sheet.dataset.dirty='1';$('#choose').value=''
   }
   function preview(){

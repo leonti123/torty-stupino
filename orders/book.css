@@ -373,3 +373,5 @@ aside .month strong:first-letter,.period:first-letter{text-transform:uppercase}
 }
 @media(min-width:711px){#picture #result{max-height:40dvh}}
 #message{pointer-events:none}
+#gap{margin:0 0 10px;color:#8d2040;font-weight:600}
+#gap:empty{display:none}
