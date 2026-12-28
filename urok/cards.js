@@ -50,8 +50,24 @@ function copyImage(source){
   return result;
 }
 const pi=Math.PI,gold='#ac7133';
-let ink;
+let ink,lightText,boost;
+const inks=template.map(()=>'');
 const layer=(width,height)=>Object.assign(document.createElement('canvas'),{width,height});
+const samples=layer(12,12).getContext('2d',{willReadFrequently:true});
+function darkPhoto(cake){
+  // Sample just the part of the unshaded background behind the lettering.
+  samples.drawImage(card,200,30,800,cake?310:1120,0,0,12,12);
+  const px=samples.getImageData(0,0,12,12).data;
+  let sum=0;
+  for(let i=0;i<px.length;i+=4)sum+=px[i]*.299+px[i+1]*.587+px[i+2]*.114;
+  return sum<135*144;
+}
+function chooseInk(n,dark){
+  boost=!!inks[n]||theme==='custom'||(!n&&plain);
+  ink=inks[n]||(dark?'#fff5dc':'#560a22');
+  const rgb=parseInt(ink.slice(1),16);
+  lightText=(rgb>>16)*.299+((rgb>>8)&255)*.587+(rgb&255)*.114>=145;
+}
 function gradient(x1,y1,x2,y2,colors){
   const g=ctx.createLinearGradient(x1,y1,x2,y2);
   colors.forEach((v,i)=>g.addColorStop(i/(colors.length-1),v));
@@ -117,8 +133,8 @@ function write(block,x,y,color=ink,align='center'){
   const m=ctx.measureText('Торт Радость 8');
   const first=y-(rows.length-1)*step/2+(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2;
   // On her own background small dark text may cross ribbons or photo details.
-  if(face!=='C'&&color===ink&&ink!=='#fff5dc'&&(theme==='custom'||(!index&&plain))){
-    ctx.save();ctx.shadowColor='#fff6ec';ctx.shadowBlur=size*.3;
+  if(color===ink&&boost&&(lightText||face!=='C'||theme==='berry')){
+    ctx.save();ctx.shadowColor=lightText?'#290617':'#fff6ec';ctx.shadowBlur=size*.26;
     for(let k=0;k<2;k++)rows.forEach((s,i)=>ctx.fillText(s,x,first+i*step));
     ctx.restore();
   }
@@ -231,15 +247,19 @@ function haze(image){
 }
 function backdrop(n,offset=0){
   const raw=!n&&plain;
-  const dark=!raw&&theme==='berry';
-  ink=dark?'#fff5dc':'#560a22';
   if(raw||theme==='custom'){
     const source=raw?(photo.raw??=rawSettings(photo.image)):custom;
-    cover(source);ctx.save();ctx.globalAlpha=(n||raw?source.light:source.glow)/100;
+    cover(source);
+    chooseInk(n,!inks[n]&&darkPhoto(!n));
+    ctx.save();ctx.globalAlpha=(n||raw?source.light:source.glow)/100;
     const fade=540+offset;
-    ctx.fillStyle=n?'#fff4e8bf':gradient(0,0,0,fade,['#fff3eb','#fff3ebfa','#fff3ebd9','#fff3eb00']);
+    const shade=lightText?'#260513':'#fff3eb';
+    ctx.fillStyle=n?(lightText?'#26051373':'#fff4e8bf'):gradient(0,0,0,fade,[shade,shade+'fa',shade+'d9',shade+'00']);
     ctx.fillRect(0,0,1200,n?1200:fade);ctx.restore();
-  }else background(theme,!n);
+  }else{
+    chooseInk(n,theme==='berry');
+    background(theme,!n);
+  }
   if(n||raw||!photo.cut)return;
   const box=photo.cut;
   const scale=Math.min(1030/box.w,(754-offset)/box.h)*photo.zoom/100;
@@ -304,11 +324,25 @@ function paint(n=index){
 function draw(){
   if(!loaded)return;
   const scale=paint();
+  $('shadeTitle').textContent=lightText?'Тёмный фон под текстом':'Светлый фон под текстом';
+  inkButtons.forEach(b=>pressed(b,b.dataset.ink===inks[index]));
+  $('ownInk').closest('label').classList.toggle('chosen',!inkButtons.some(b=>b.dataset.ink===inks[index]));
+  $('ownInk').value=ink;
   $('fit').hidden=scale>=1;
   const thumb=document.querySelectorAll('nav canvas')[index];
   thumb.getContext('2d').drawImage(card,0,0,thumb.width,thumb.height);
   card.setAttribute('aria-label',template[index][2].join(' · '));
 }
+const inkButtons=[...document.querySelectorAll('[data-ink]')];
+function setInk(color){
+  inks[index]=color;$('notice').textContent='';draw();
+}
+inkButtons.forEach(b=>b.onclick=()=>setInk(b.dataset.ink));
+$('ownInk').oninput=e=>setInk(e.target.value);
+$('allInk').onclick=()=>{
+  inks.fill(inks[index]);updatePreviews();
+  $('notice').textContent=inks[index]?'Цвет применён ко всей серии.':'Автоподбор включён для всей серии.';
+};
 const buttons=[...document.querySelectorAll('[data-bg]')];
 const pressed=(button,active)=>button.setAttribute('aria-pressed',String(active));
 function sync(){

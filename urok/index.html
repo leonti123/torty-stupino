@@ -6,9 +6,9 @@
 <meta name="robots" content="noindex,nofollow">
 <title>Открытки с тортами · Урок и редактор</title>
 <link rel="icon" href="../favicon.svg" type="image/svg+xml" sizes="any">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 <script defer src="mask.js?v=6"></script>
-<script defer src="cards.js?v=8"></script>
+<script defer src="cards.js?v=9"></script>
 </head>
 <body>
 <main>
@@ -31,7 +31,7 @@
 <label>Масштаб<input id="zoom" type="range" min="100" max="220"></label>
 <label>По вертикали<input id="top" type="range" min="0" max="100"></label>
 <label>По горизонтали<input id="left" type="range" min="0" max="100"></label>
-<label id="lightLabel">Светлый фон под текстом<input id="light" type="range" min="0" max="100"></label>
+<label id="lightLabel"><span id="shadeTitle">Светлый фон под текстом</span><input id="light" type="range" min="0" max="100"></label>
 </div></div>
 <h2 id="backTitle">Выберите фон</h2>
 <div id="backgrounds" aria-label="Выбор фона">
@@ -52,7 +52,14 @@
 </div>
 <div id="textPanel" hidden>
 <button id="finish">Готово</button>
-<p>Enter добавит строку в любом поле. Длинные фразы переносятся сами.</p>
+<div class="inkTitle"><strong>Цвет текста</strong><button id="allInk">Для всей серии</button></div>
+<div class="inks" role="group" aria-label="Цвет текста">
+<button data-ink="">Авто</button>
+<button data-ink="#560a22">Тёмный</button>
+<button data-ink="#fff5dc">Светлый</button>
+<label>Свой<input id="ownInk" type="color" value="#560a22" aria-label="Свой цвет текста"></label>
+</div>
+<p>Enter добавит строку. Длинные фразы перенесутся сами.</p>
 <p id="fit" hidden>Текст занял всю высоту. Сократите его, чтобы вернуть крупные буквы.</p><div id="fields"></div>
 <div id="pinned" hidden></div>
 <div class="inline"><button id="clear">Очистить текст</button><button id="undo">Вернуть текст</button></div>
@@ -85,7 +92,7 @@
 <form method="dialog"><button aria-label="Закрыть" class="close">×</button></form>
 <h2 id="name">Своя серия открыток</h2>
 <p>Для начала откройте «Торт», выберите своё фото и нажмите «Цветы». Редактор сам отделит торт от фона. Проверьте декор и края подложки. Если границы не подошли, откройте «Контур и кисть». Обведите торт пальцем или мышкой примерно по краю, с подложкой или без неё, и нажмите «Вырезать». Линия сама прижмётся к краю торта. Кистью можно вернуть детали или стереть лишнее. Нажмите «Готово» и отметьте «Закрепить торт», чтобы случайно не сдвинуть его при смене фона.</p>
-<p>В «Надпись» впишите свой текст. Сохраните картинку. Выберите «Праздник», «Детали» или «Заказы», чтобы продолжить серию. Скачайте каждую открытку до закрытия страницы.</p>
+<p>В «Надпись» впишите свой текст. Цвет подбирается по фону. Можно выбрать свой и нажать «Для всей серии», чтобы поменять цвет на всех четырёх открытках. Сохраните картинку. Выберите «Праздник», «Детали» или «Заказы», чтобы продолжить серию. Скачайте каждую открытку до закрытия страницы.</p>
 <h3>Если хочется другого фона</h3>
 <p>Скопируйте запрос в ГигаЧат. Поменяйте цветы или время года. Фото загружать туда не нужно.</p>
 <blockquote>Квадратная весенняя фотография без текста. Тёплая стена, светлый стол, розовые тюльпаны по левому краю в мягком расфокусе, золотистые огоньки в углах. Центр и верхняя треть пустые и светлые. Без людей, тортов, букв, цифр, логотипов и рамок.</blockquote>

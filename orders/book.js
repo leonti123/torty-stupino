@@ -76,6 +76,8 @@ async function commit(change,after){
   notice(after()||'Сохранено на сервере')
 }
 const put=(db,key,item)=>db[key]=[item,...db[key].filter(x=>x.id!==item.id)]
+const orderNumber=o=>o.bot?.id||o.number||(o.lead&&o.note?.match(/^Заявка №(\d+)/)?.[1])||''
+const numberedTitle=o=>esc((orderNumber(o)?'№'+orderNumber(o)+' · ':'')+o.title)
 const person=id=>db.people.find(p=>p.id===id)
 const signup=(v,a)=>a.map(([key,label])=>`<option value="${esc(key)}" ${String(v)===String(key)?'selected':''}>${esc(label)}</option>`).join('')
 const options=(v,a)=>signup(v,a.map(x=>[x,x]))
@@ -142,7 +144,7 @@ function agenda(){
   const upcoming=db.orders.filter(o=>!['Выдан','Отменён'].includes(o.status)&&o.date>=today).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))[0]
   const focus=fresh[0]||upcoming,cover=focus&&(focus.photo||focus.refs?.[0])
   $('main').innerHTML=`<div class="heading"><h1>${tab}</h1>${btn('add','+ Заказ','primary')}</div>
-  ${!shop&&focus?`<button class="focus" data-order="${esc(focus.id)}">${cover?'<img alt="" hidden>':''}<i class="dateBadge">${Number(focus.date.slice(-2))}<small>${new Date(focus.date+'T12:00').toLocaleString('ru-RU',{month:'short'}).replace('.','')}</small></i><span><small>${fresh.length?'Новых заявок с сайта · '+fresh.length:'Ближайшая выдача'}</small><strong>${esc(focus.title)} · ${esc(person(focus.client)?.name)}</strong></span><b>${esc(focus.time||'')}<small>Открыть ›</small></b></button>`:''}
+  ${!shop&&focus?`<button class="focus" data-order="${esc(focus.id)}">${cover?'<img alt="" hidden>':''}<i class="dateBadge">${Number(focus.date.slice(-2))}<small>${new Date(focus.date+'T12:00').toLocaleString('ru-RU',{month:'short'}).replace('.','')}</small></i><span><small>${fresh.length?'Новых заявок с сайта · '+fresh.length:'Ближайшая выдача'}</small><strong>${numberedTitle(focus)} · ${esc(person(focus.client)?.name)}</strong></span><b>${esc(focus.time||'')}<small>Открыть ›</small></b></button>`:''}
   <div class="layout"><aside>
     <div class="month">${btn('prev','‹')}<strong>${heading}</strong>${btn('next','›')}</div>
     <div class="cal">${'Пн Вт Ср Чт Пт Сб Вс'.split(' ').map(x=>'<small>'+x+'</small>').join('')}${'<i></i>'.repeat(offset)}
@@ -158,8 +160,8 @@ function agenda(){
     ${groceriesList.length?btn('list','Скачать список'):''}`:
     `<div class="summary">${[['План',sum(o=>amt(o.price))],['Затраты',sum(o=>totals(o).total)],['Прибыль',sum(o=>totals(o).profit)]].map(([l,v])=>`<div>${l}<b>${v}</b></div>`).join('')}</div>
     <small>План без новых и отменённых заказов. ${unsure?'Заказов с неполными расходами · '+unsure+', прибыль пока завышена.':'Расходы по записям.'}</small>
-    ${selected.length?`<div class="filters"><input type="search" id="findOrder" placeholder="Торт, заказчик, телефон"><select id="state" aria-label="Фильтр по статусу"><option value="">Все статусы</option>${options('',statuses)}</select></div><small id="found"></small>`:''}
-    ${selected.length?selected.map(o=>`<button class="order" data-order="${esc(o.id)}"><span>${dateLabel(o.date)}<small>${esc(o.time)}</small></span><span>${esc(o.title)}<small>${esc(person(o.client)?.name)} · <em>${esc(o.status)}</em>${o.lead?' · Сайт':''}</small></span><span>${o.price===''?'Уточнить':rub(amt(o.price))}<small>${o.status==='Отменён'?'':o.price===''?'цену':totals(o).left?'Остаток '+rub(totals(o).left):'Оплачено'}</small></span></button>`).join(''):`<div class="empty"><img src="../img/g02.jpg" alt=""><div><h3>Здесь пока нет заказов</h3><p>Выберите день и добавьте торт. В карточке можно рассчитать расходы и подобрать дизайн.</p>${btn('first','Создать заказ','link')}</div></div>`}`}
+    ${selected.length?`<div class="filters"><input type="search" id="findOrder" placeholder="№, торт, имя, телефон"><select id="state" aria-label="Фильтр по статусу"><option value="">Все статусы</option>${options('',statuses)}</select></div><small id="found"></small>`:''}
+    ${selected.length?selected.map(o=>`<button class="order" data-order="${esc(o.id)}"><span>${dateLabel(o.date)}<small>${esc(o.time)}</small></span><span>${numberedTitle(o)}<small>${esc(person(o.client)?.name)} · <em>${esc(o.status)}</em>${o.lead?' · Сайт':''}</small></span><span>${o.price===''?'Уточнить':rub(amt(o.price))}<small>${o.status==='Отменён'?'':o.price===''?'цену':totals(o).left?'Остаток '+rub(totals(o).left):'Оплачено'}</small></span></button>`).join(''):`<div class="empty"><img src="../img/g02.jpg" alt=""><div><h3>Здесь пока нет заказов</h3><p>Выберите день и добавьте торт. В карточке можно рассчитать расходы и подобрать дизайн.</p>${btn('first','Создать заказ','link')}</div></div>`}`}
     ${!shop&&db.orders.length?`<div class="line excel"><span>Скачать в Excel</span>${selected.length?btn('excelPart',day?'За день':weekly?'За неделю':'За месяц'):''}${btn('excelAll','Все заказы')}</div>`:''}
     </section></div>`
   if($('#excelPart'))$('#excelPart').onclick=()=>excel(selected,day||(weekly?start:month))
@@ -206,7 +208,8 @@ function agenda(){
       const value=$('#findOrder').value.toLowerCase().trim()
       all('.order').forEach((el,i)=>{
         const o=selected[i],p=person(o.client)
-        el.hidden=!(o.title+' '+(p?.name||'')+' '+(p?.phone||'')).toLowerCase().includes(value)||Boolean($('#state').value&&$('#state').value!==o.status)
+        const byNumber=orderNumber(o)&&String(orderNumber(o))===value.replace(/^[№#]\s*/,'')
+        el.hidden=(!byNumber&&!(o.title+' '+(p?.name||'')+' '+(p?.phone||'')).toLowerCase().includes(value))||Boolean($('#state').value&&$('#state').value!==o.status)
         if(!el.hidden)count++
       })
       $('#found').textContent=count===selected.length?'':'Найдено · '+count+'. Суммы выше за весь выбранный период.'
@@ -215,21 +218,24 @@ function agenda(){
   }
   if($('#list'))$('#list').onclick=()=>download(new Blob([groceriesList.map(r=>r.name+' — '+fmt(r.qty)+' '+r.unit).join('\n')],{type:'text/plain;charset=utf-8'}),'Покупки-'+(day||(weekly?start:month))+'.txt')
 }
-function excel(list,label,people){
-  const sheets=[{name:'Заказы',columns:[['Дата выдачи',13,'date'],['Время',8],['Торт или десерт',32],['Заказчик',22],['Телефон',20],['Статус',14],['Вес, кг',9,'number'],['Цена, ₽',12,'money'],['Оплачено, ₽',13,'money'],['Остаток, ₽',12,'money'],['Себестоимость, ₽',17,'money'],['Прибыль, ₽',12,'money'],['Получение',13],['Адрес',30],['Начинка, пожелания',55]],
-    rows:[...list].sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)).map(o=>{
-      const p=person(o.client),t=totals(o),{get,address}=place(o),off=o.status==='Отменён',blank=o.price===''
-      return [o.date,o.time,o.title,p?.name,p?.phone,o.status,amt(o.weight)||'',blank?'':amt(o.price),amt(o.paid),blank||off?'':t.left,t.total,blank||off?'':t.profit,get,get==='доставка'?address:'',o.note]
-    })}]
-  if(people)sheets.push({name:'Заказчики',columns:[['Имя',26],['Телефон или мессенджер',26],['Заказов',10,'number'],['Сумма заказов, ₽',18,'money'],['Пожелания и заметки',55]],
+function clientSheet(){
+  return {name:'Заказчики',columns:[['Имя',26],['Телефон или мессенджер',26],['Заказов',10,'number'],['Сумма заказов, ₽',18,'money'],['Пожелания и заметки',55]],
     rows:db.people.map(p=>{
       const own=db.orders.filter(o=>o.client===p.id&&!['Новый','Отменён'].includes(o.status))
       return [p.name,p.phone,own.length,round(own.reduce((s,o)=>s+amt(o.price),0)),p.note]
-    })})
+    })}
+}
+function excel(list,label,people){
+  const sheets=[{name:'Заказы',columns:[['№ заказа',13],['Дата выдачи',13,'date'],['Время',8],['Торт или десерт',32],['Заказчик',22],['Телефон',20],['Статус',14],['Вес, кг',9,'number'],['Цена, ₽',12,'money'],['Оплачено, ₽',13,'money'],['Остаток, ₽',12,'money'],['Себестоимость, ₽',17,'money'],['Прибыль, ₽',12,'money'],['Получение',13],['Адрес',30],['Начинка, пожелания',55]],
+    rows:[...list].sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)).map(o=>{
+      const p=person(o.client),t=totals(o),{get,address}=place(o),off=o.status==='Отменён',blank=o.price===''
+      return [orderNumber(o),o.date,o.time,o.title,p?.name,p?.phone,o.status,amt(o.weight)||'',blank?'':amt(o.price),amt(o.paid),blank||off?'':t.left,t.total,blank||off?'':t.profit,get,get==='доставка'?address:'',o.note]
+    })}]
+  if(people)sheets.push(clientSheet())
   download(workbook(sheets),'Заказы-'+label+'.xlsx');notice('Файл Excel скачан')
 }
 function invite(o){
-  extra.innerHTML=`<form><div class="heading"><h2>Ссылка для заказчика</h2>${btn('cancel','Закрыть','link')}</div><p>Заказ сохранён. Отправьте заказчику это сообщение. После открытия ссылки накануне ему придёт напоминание в MAX.</p><p class="tip" id="inviteText"></p><div id="inviteBox"></div></form>`
+  extra.innerHTML=`<form><div class="heading"><h2>Ссылка для заказчика</h2>${btn('cancel','Закрыть','link')}</div><p>Заказ №${esc(orderNumber(o))} сохранён. Отправьте заказчику это сообщение. После открытия ссылки накануне ему придёт напоминание в MAX.</p><p class="tip" id="inviteText"></p><div id="inviteBox"></div></form>`
   $('#inviteText').textContent=inviteText(o.bot.link)
   inviteButtons($('#inviteBox'),o.bot.link,person(o.client)?.phone,notice)
   extra.oninput=null;extra.oncancel=null;extra.dataset.dirty=''
@@ -240,7 +246,11 @@ function invite(o){
 function directory(){
   const clients=tab==='Заказчики',key=clients?'people':'recipes'
   $('main').innerHTML=`<div class="heading"><h1>${tab}</h1>${btn('new',clients?'+ Заказчик':'+ Рецепт','primary')}</div>
-    <input id="search" type="search" placeholder="${clients?'Имя или телефон':'Название рецепта'}"><section class="paper" id="results"></section>`
+    <input id="search" type="search" placeholder="${clients?'Имя или телефон':'Название рецепта'}">${clients&&db.people.length?`<div class="line excel">${btn('excelClients','Скачать всех заказчиков в Excel')}</div>`:''}
+    <section class="paper" id="results"></section>`
+  if($('#excelClients'))$('#excelClients').onclick=()=>{
+    download(workbook([clientSheet()]),'Заказчики-'+today+'.xlsx');notice('Файл Excel скачан')
+  }
   $('#new').onclick=()=>clients?client():recipe()
   const update=()=>{
     const match=db[key].filter(x=>(x.name+' '+(x.phone||'')).toLowerCase().includes($('#search').value.toLowerCase()))
@@ -268,7 +278,7 @@ function client(existing,callback){
   const history=db.orders.filter(o=>o.client===p.id)
   const form=modal(extra,existing?'Заказчик':'Новый заказчик',
     field('name','Имя',p.name,'required maxlength="100" pattern=".*\\S.*"')+field('phone','Телефон или мессенджер',p.phone,'maxlength="150"')+memo('note','Пожелания и заметки',p.note)+
-    (existing?btn('repeatOrder','+ Заказ для этого клиента')+history.map((o,i)=>`<button type="button" class="entry" data-history="${i}">${esc(o.title)} · ${esc(o.date)} · ${rub(o.price)}</button>`).join(''):''),'Сохранить заказчика',existing&&!history.length?()=>removeItem(extra,'people',p.id):null)
+    (existing?btn('repeatOrder','+ Заказ для этого клиента')+history.map((o,i)=>`<button type="button" class="entry" data-history="${i}">${numberedTitle(o)} · ${esc(o.date)} · ${rub(o.price)}</button>`).join(''):''),'Сохранить заказчика',existing&&!history.length?()=>removeItem(extra,'people',p.id):null)
   if(existing){
     $('#repeatOrder').onclick=()=>{extra.close();order(null,p.id)}
     all('[data-history]').forEach(b=>b.onclick=()=>{extra.close();order(history[b.dataset.history])})
@@ -356,20 +366,48 @@ function attachScan(add){
     $('#unread').textContent='Добавлено строк · '+rows.length+'. Проверьте количества и цены. '+(unknown.length?'Нераспознанные строки остались в поле.':'Вес ложек и стаканов приблизительный.')
   }
 }
-function recipe(existing){
-  const r=structuredClone(existing||{id:uid(),rows:[],weight:1})
-  const form=modal(sheet,existing?'Рецепт':'Новый рецепт',`
+function recipe(existing,copy){
+  const r=structuredClone(existing||copy||{id:uid(),rows:[],weight:1})
+  const form=modal(sheet,existing?'Рецепт':copy?'Копия рецепта':'Новый рецепт',`
+    ${existing?btn('duplicate','Скопировать рецепт'):''}
+    ${copy?'<p>Исходный рецепт останется без изменений. Укажите новый вес и нажмите «Пересчитать» или поправьте количества вручную.</p>':''}
     <div class="grid">${field('recipe','Название',r.name,'required maxlength="100"')}${num('weight','Выход, кг',r.weight,'required min="0.01"')}</div>
+    ${copy?'<div class="line"><small id="basis"></small>'+btn('rescale','Пересчитать')+'</div>':''}
     ${scan()}
     ${ingredients}${memo('note','Приготовление',r.note)}<h3 id="cost"></h3>`,'Сохранить рецепт',existing?()=>removeItem(sheet,'recipes',r.id):null)
   const draw=()=>rowEditor($('#rows'),r.rows,()=>$('#cost').textContent='Продукты на весь рецепт · '+rub(totals(r).total)+(gaps(r)?'. Без цены · '+gaps(r):''))
   $('#row').onclick=()=>{r.rows.push(newRow());draw();sheet.dataset.dirty='1'}
   attachScan(rows=>{r.rows.push(...rows);draw()})
   draw()
+  const readFields=()=>{
+    r.name=form.elements.recipe.value.trim();r.weight=form.elements.weight.value;r.note=form.elements.note.value
+  }
+  if(existing)$('#duplicate').onclick=()=>{
+    if(!form.reportValidity())return
+    readFields()
+    recipe(null,{...r,id:uid(),name:r.name.slice(0,92)+' (копия)'})
+  }
+  if(copy){
+    sheet.dataset.dirty='1'
+    let base=amt(r.weight)
+    const basis=()=>$('#basis').textContent='Количество продуктов на '+fmt(base)+' кг'
+    basis()
+    $('#rescale').onclick=()=>{
+      const weight=form.elements.weight
+      if(!weight.reportValidity())return
+      if(!r.rows.length||!form.reportValidity())return
+      const target=amt(weight.value)
+      const quantities=r.rows.map(x=>round(amt(x.qty)*target/base))
+      if(quantities.some(q=>q<.01||q>99999999))return notice('Проверьте вес. Количество продукта выходит за допустимые пределы.')
+      r.rows.forEach((x,i)=>x.qty=quantities[i])
+      base=target;basis();draw()
+      notice('Пересчитано на '+fmt(base)+' кг. Проверьте количества перед сохранением.')
+    }
+  }
   form.onsubmit=e=>{
     e.preventDefault()
     if(!r.rows.length)return notice('Добавьте продукты в рецепт')
-    r.name=form.elements.recipe.value.trim();r.weight=form.elements.weight.value;r.note=form.elements.note.value
+    readFields()
     if(!r.name)return notice('Укажите название')
     commit(next=>put(next,'recipes',r),()=>{sheet.close();home()})
   }
@@ -378,7 +416,7 @@ function order(existing,customer){
   const o=structuredClone(existing||{id:uid(),client:customer,date:day||(weekly&&anchor.startsWith(month)?anchor:month===today.slice(0,7)?today:month+'-01'),status:statuses[1],rows:[],weight:1,remind:true})
   const spot=place(o)
   const d=o.design??{style:1,color:'auto',tiers:1,variant:null}
-  const form=modal(sheet,existing?(o.lead?'Заявка с сайта':'Заказ'):'Новый заказ',`
+  const form=modal(sheet,existing?(o.lead?'Заявка с сайта':'Заказ')+(orderNumber(o)?' №'+esc(orderNumber(o)):''):'Новый заказ',`
     <div id="tabs">${['Детали','Расчёт','Дизайн'].map((l,i)=>btn('tab'+i,l)).join('')}</div>
     <section class="pane">
       ${o.lead&&o.status==='Новый'?'<p class="tip">Проверьте вес и цену. После согласования выберите статус «Подтверждён», чтобы добавить заказ в план.</p>':''}
