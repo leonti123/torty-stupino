@@ -1,3 +1,4 @@
+import {openMail,contactMail} from './mail.js?v=13'
 import {save,unlock,readImage,snapshot,restore,bundle,refresh,imported,readRecipe} from './vault.js?v=6'
 import {attachStudio,studioMarkup,compress} from './studio.js?v=8'
 import {attachPhotos,photosMarkup} from './photos.js?v=8'
@@ -269,8 +270,9 @@ function invite(o){
 function directory(){
   const clients=tab==='Заказчики',key=clients?'people':'recipes'
   $('main').innerHTML=`<div class="heading"><h1>${tab}</h1>${btn('new',clients?'+ Заказчик':'+ Рецепт','primary')}</div>
-    <input id="search" type="search" placeholder="${clients?'Имя или телефон':'Название рецепта'}">${clients&&db.people.length?`<div class="line excel">${btn('excelClients','Скачать всех заказчиков в Excel')}</div>`:''}
+    <input id="search" type="search" placeholder="${clients?'Имя или телефон':'Название рецепта'}">${clients?`<div class="line excel">${btn('mail','Рассылка в MAX','mailButton')}${db.people.length?btn('excelClients','Скачать всех заказчиков в Excel'):''}</div>`:''}
     <section class="paper" id="results"></section>`
+  if(clients)$('#mail').onclick=()=>openMail(sheet,db.people,notice)
   if($('#excelClients'))$('#excelClients').onclick=()=>{
     download(workbook([clientSheet()]),'Заказчики-'+today+'.xlsx');notice('Файл Excel скачан')
   }
@@ -301,8 +303,9 @@ function client(existing,callback){
   const history=db.orders.filter(o=>o.client===p.id)
   const form=modal(extra,existing?'Заказчик':'Новый заказчик',
     field('name','Имя',p.name,'required maxlength="100" pattern=".*\\S.*"')+field('phone','Телефон или мессенджер',p.phone,'maxlength="150"')+memo('note','Пожелания и заметки',p.note)+
-    (existing?btn('repeatOrder','+ Заказ для этого клиента')+history.map((o,i)=>`<button type="button" class="entry" data-history="${i}">${numberedTitle(o)} · ${esc(o.date)} · ${rub(o.price)}</button>`).join(''):''),'Сохранить заказчика',existing&&!history.length?()=>removeItem(extra,'people',p.id):null)
+    (existing?'<section class="tip" id="mailInvite"></section>'+btn('repeatOrder','+ Заказ для этого клиента')+history.map((o,i)=>`<button type="button" class="entry" data-history="${i}">${numberedTitle(o)} · ${esc(o.date)} · ${rub(o.price)}</button>`).join(''):''),'Сохранить заказчика',existing&&!history.length?()=>removeItem(extra,'people',p.id):null)
   if(existing){
+    contactMail($('#mailInvite'),p.id,notice)
     $('#repeatOrder').onclick=()=>{extra.close();order(null,p.id)}
     all('[data-history]').forEach(b=>b.onclick=()=>{extra.close();order(history[b.dataset.history])})
   }

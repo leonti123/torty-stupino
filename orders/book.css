@@ -398,3 +398,19 @@ a.link{text-decoration:none}
 .more .link{background:#fff;border:1px solid var(--line)}
 @media(max-width:710px){.more b{width:100%}.more .link{padding:10px 12px;font-size:13px}.shots{grid-template-columns:1fr 1fr}}
 @media(max-width:710px){.handover{grid-template-columns:1fr}}
+
+.mailButton{color:var(--berry);background:var(--rose)}
+#mailInvite{margin:16px 0}
+#mailInvite small{margin-top:5px}
+#mailInvite button{margin-top:12px;background:white}
+.mailForm{padding-bottom:18px}
+.mailMeta{display:flex;justify-content:space-between;gap:12px}
+#mailCount{white-space:nowrap}
+.mailForm .actions{position:static}
+.mailForm details{border-top:1px solid var(--line);padding-top:14px}
+.mailBubble,#mailHistory p{white-space:pre-wrap;overflow-wrap:anywhere}
+.mailBubble{background:#faf0f4;margin-top:18px;padding:18px;border-radius:16px 16px 16px 4px}
+.mailBubble small{margin-top:16px;border-top:1px solid #e6ced9;padding-top:12px;text-align:center;color:var(--berry);font-weight:600}
+#mailResult{padding:10px 0}
+#mailResult h3{color:var(--berry)}
+#mailText{min-height:132px}
