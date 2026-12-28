@@ -190,3 +190,6 @@ body:has(#fields :focus) #finish{z-index:2;border-radius:8px;background:#fbe8e9}
 .inks [aria-pressed=true],.inks label.chosen{outline:2px solid var(--red);outline-offset:1px}
 #ownInk{cursor:pointer;width:22px;height:24px;padding:0;border:0;background:transparent}
 #ownInk::-webkit-color-swatch{border-radius:5px;border:1px solid var(--line)}
+#textPanel #lightLabel{display:flex;align-items:center;gap:12px;margin:12px 0 0;font-size:13px}
+#textPanel #light{flex:1;min-width:60px;width:auto}
+#textPanel:has(#lightLabel:not([hidden]))>p:first-of-type{display:none}

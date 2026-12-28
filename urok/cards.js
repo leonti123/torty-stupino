@@ -132,9 +132,14 @@ function write(block,x,y,color=ink,align='center'){
   ctx.textAlign=align;ctx.textBaseline='alphabetic';
   const m=ctx.measureText('Торт Радость 8');
   const first=y-(rows.length-1)*step/2+(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2;
-  // On her own background small dark text may cross ribbons or photo details.
+  // Keep the lettering visible across high-contrast photo details.
   if(color===ink&&boost&&(lightText||face!=='C'||theme==='berry')){
-    ctx.save();ctx.shadowColor=lightText?'#290617':'#fff6ec';ctx.shadowBlur=size*.26;
+    ctx.save();
+    if(lightText){
+      ctx.strokeStyle='#29061788';ctx.lineWidth=size*.065;
+      rows.forEach((s,i)=>ctx.strokeText(s,x,first+i*step));
+    }
+    ctx.shadowColor=lightText?'#290617':'#fff6ec';ctx.shadowBlur=size*.26;
     for(let k=0;k<2;k++)rows.forEach((s,i)=>ctx.fillText(s,x,first+i*step));
     ctx.restore();
   }
@@ -254,7 +259,13 @@ function backdrop(n,offset=0){
     ctx.save();ctx.globalAlpha=(n||raw?source.light:source.glow)/100;
     const fade=540+offset;
     const shade=lightText?'#260513':'#fff3eb';
-    ctx.fillStyle=n?(lightText?'#26051373':'#fff4e8bf'):gradient(0,0,0,fade,[shade,shade+'fa',shade+'d9',shade+'00']);
+    if(n&&lightText){
+      // Keep the frame of the uploaded image bright, shade the lettering area.
+      const veil=ctx.createRadialGradient(600,600,300,600,600,690);
+      veil.addColorStop(0,'#26051370');veil.addColorStop(.42,'#26051362');veil.addColorStop(1,'#26051300');
+      ctx.fillStyle=veil;
+    }else if(n)ctx.fillStyle='#fff4e8bf';
+    else ctx.fillStyle=gradient(0,0,0,fade,[shade,shade+'fa',shade+'d9',shade+'00']);
     ctx.fillRect(0,0,1200,n?1200:fade);ctx.restore();
   }else{
     chooseInk(n,theme==='berry');
@@ -313,9 +324,9 @@ function paint(n=index){
     stack(plan,648,Math.min(44,(924-plan.total)/4),(block,y)=>{
       if(block.i===2){
         ctx.beginPath();ctx.roundRect(304,y-block.height/2,798,block.height,75);
-        ctx.fillStyle='#97183b';ctx.fill();
+        ctx.fillStyle=inks[n]?(lightText?'#560a22':'#fff4e8'):'#97183b';ctx.fill();
       }
-      write(block,703,y,block.i===2?'#fff7ef':ink);
+      write(block,703,y,block.i===2&&!inks[n]?'#fff7ef':ink);
     });
   }
   ctx.restore();
@@ -378,6 +389,8 @@ function sync(){
 function editText(on){
   pressed($('textTab'),on);pressed($('photoTab'),!on);
   $('textPanel').hidden=!on;$('photoPanel').hidden=on;
+  if(on)document.querySelector('.inks').after($('lightLabel'));
+  else $('sliders').append($('lightLabel'));
   document.querySelector('.scroll').scrollTop=0;
 }
 $('photoTab').onclick=()=>editText(false);
