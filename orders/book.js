@@ -1,8 +1,8 @@
-import {openMail,contactMail} from './mail.js?v=13'
+import {openMail,contactMail} from './mail.js?v=14'
 import {save,unlock,readImage,snapshot,restore,bundle,refresh,imported,readRecipe} from './vault.js?v=6'
 import {attachStudio,studioMarkup,compress} from './studio.js?v=8'
 import {attachPhotos,photosMarkup} from './photos.js?v=8'
-import {wanted,missed,place,remindMarkup,sync,showState,inviteButtons,inviteText} from './remind.js?v=7'
+import {wanted,missed,place,remindMarkup,sync,showState,inviteButtons,inviteText} from './remind.js?v=14'
 import {workbook} from './xlsx.js?v=5'
 import {report} from './reports.js?v=6'
 import {navigation} from './nav.js'
@@ -70,14 +70,26 @@ async function commit(change,after){
   const submit=$('.actions .primary',dialog),label=submit?.textContent
   if(submit)submit.textContent='Сохраняю…'
   try{
-    const next=structuredClone(db);await change(next);await save(next);db=next
+    const next=structuredClone(db);await change(next);numberOrders(next);await save(next);db=next
   }catch(err){
     notice(err.name==='Error'?err.message:'Не сохранено. Проверьте подключение и повторите.');return
   }finally{writing=false;dialog.inert=false;if(submit)submit.textContent=label}
   notice(after()||'Сохранено на сервере')
 }
 const put=(db,key,item)=>db[key]=[item,...db[key].filter(x=>x.id!==item.id)]
-const orderNumber=o=>o.bot?.id||o.number||(o.lead&&o.note?.match(/^Заявка №(\d+)/)?.[1])||''
+// A book-only number never travels to MAX as a site order ID.
+function numberOrders(book){
+  let last=book.lastBookNo||0
+  for(const o of book.orders)last=Math.max(last,o.bookNo||0)
+  // Older versions put the latest edit first. Fill gaps consistently even before the next save.
+  for(let i=book.orders.length-1;i>=0;i--){
+    const o=book.orders[i]
+    if(!orderNumber(o))o.bookNo=++last
+  }
+  book.lastBookNo=last
+}
+const localNumber=o=>o.bookNo?'Б'+String(o.bookNo).padStart(3,'0'):''
+const orderNumber=o=>o.bot?.id||o.number||(o.lead&&o.note?.match(/^Заявка №(\d+)/)?.[1])||localNumber(o)
 const numberedTitle=o=>esc((orderNumber(o)?'№'+orderNumber(o)+' · ':'')+o.title)
 const person=id=>db.people.find(p=>p.id===id)
 const signup=(v,a)=>a.map(([key,label])=>`<option value="${esc(key)}" ${String(v)===String(key)?'selected':''}>${esc(label)}</option>`).join('')
@@ -86,6 +98,7 @@ const field=(key,label,value,props='')=>`<label>${label}<input name="${key}" val
 const num=(k,l,v,props='')=>field(k,l,v,'type="number" step="0.01" max="99999999" inputmode="decimal" placeholder="0" '+(props.includes('min=')?'':'min="0" ')+props)
 const memo=(k,l,v)=>`<label>${l}<textarea name="${k}" rows="2" maxlength="3000">${esc(v)}</textarea></label>`
 function home(){
+  numberOrders(db)
   app.innerHTML=`<header>${brand}<nav>${navigation(tab)}</nav><div class="tools">${btn('sync','Обновить','link')}${btn('lock','Выйти','link')}</div></header>
     <main></main><section class="more"><b>Ещё инструменты</b>
       ${[['urok/','Открытки с тортами'],['editor/','Карточки для ВК'],['','Мой сайт']].map(([p,l])=>`<a class="link" href="https://tortystupino.ru/${p}" target="_blank" rel="noopener">${l} ↗</a>`).join('')}</section><footer><small>Новые заявки и изменения с другого устройства появятся после обновления.</small>${btn('copy','Скачать копию','link')}<label class="link">Восстановить<input type="file" accept=".json" hidden id="load"></label></footer>`
@@ -212,8 +225,9 @@ function agenda(){
     const filter=()=>{
       let count=0
       const value=$('#findOrder').value.toLowerCase().trim()
-      const number=value.match(/^[№#]?\s*(\d+)$/)?.[1]
-      const byNumber=o=>number&&String(orderNumber(o))===number
+      const number=value.match(/^[№#]?\s*([бb]?\s*\d+)$/)?.[1].replace(/\s/g,'').replace(/^[бb]/,'Б')
+      const byNumber=o=>number&&(String(orderNumber(o))===number||
+        (o.bookNo&&(localNumber(o)===number||localNumber(o).slice(1)===number)))
       const status=o=>!$('#state').value||$('#state').value===o.status
       const exact=number?db.orders.filter(byNumber):[]
       rows.forEach((el,i)=>{

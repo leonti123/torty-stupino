@@ -23,7 +23,7 @@ export async function sync(o,p,gone){
     name:p?.name||'',phone:p?.phone||'',what:o.title,weight:o.weight?String(o.weight).replace('.',',')+' кг':'',date:o.date,time:o.time||'',...place(o)}})
   return bot?{id:bot.id,link:bot.link,opened:bot.opened}:undefined
 }
-export const inviteText=link=>'Здравствуйте! Это Наталья, торты на заказ. Откройте, пожалуйста, ссылку, и накануне бот в MAX напомнит о вашем заказе и уточнит время: '+link
+export const inviteText=link=>'Здравствуйте! Это Наталья, торты на заказ. Откройте заказ в MAX, чтобы накануне получить напоминание и уточнить время. Хотите первыми узнавать о записи на праздники, свободных окошках и акциях? Нажмите «Да, хочу!» под заказом. Подписка по желанию. '+link
 export function inviteButtons(node,link,phone,notice){
   const text=inviteText(link),sms='https://tortystupino.ru/sms.html#to='+encodeURIComponent((phone||'').replace(/[^\d+]/g,''))+'&b='+encodeURIComponent(text)
   node.insertAdjacentHTML('beforeend','<div class="line invite"><button type="button" class="primary">Скопировать сообщение</button><a class="link" target="_blank" rel="noopener">Отправить по SMS</a></div>')
