@@ -35,7 +35,10 @@ export function inviteButtons(node,link,phone,notice){
   }
 }
 export async function showState(node,o,phone,notice,setTime){
-  if(!o.bot)return
+  if(!o.bot){
+    if(missed(o))node.textContent='Срок напоминания прошёл. Уточните время у заказчика сами.'
+    return
+  }
   node.textContent='Проверяю бота…'
   let s
   try{s=(await remind({state:o.id})).bot}catch{node.textContent='Не удалось узнать состояние напоминания.';return}
@@ -51,7 +54,8 @@ export async function showState(node,o,phone,notice,setTime){
     const b=document.createElement('button');b.type='button';b.textContent='Поставить '+s.time
     b.onclick=()=>{setTime(s.time);b.remove()};node.append(b)
   }
-  if(!s.reminded&&late(o))line('Напоминание уже не придёт, до выдачи меньше суток. Уточните время у заказчика сами.')
-  else if(s.opened){if(!s.reminded)line('✓ Заказчик открыл бота, напоминание придёт в MAX.')}
+  if(o.syncFailed||!wanted(o)||!active.includes(o.status)||s.status==='отменён'||s.reminded)return
+  if(late(o))line('Напоминание уже не придёт, до выдачи меньше суток. Уточните время у заказчика сами.')
+  else if(s.opened)line('✓ Заказчик открыл бота, напоминание придёт в MAX.')
   else{line('Заказчик ещё не открыл ссылку.');inviteButtons(node,s.link,phone,notice)}
 }

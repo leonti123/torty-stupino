@@ -2,7 +2,7 @@ import {openMail,contactMail} from './mail.js?v=14'
 import {save,unlock,readImage,snapshot,restore,bundle,refresh,imported,readRecipe} from './vault.js?v=6'
 import {attachStudio,studioMarkup,compress} from './studio.js?v=8'
 import {attachPhotos,photosMarkup} from './photos.js?v=8'
-import {wanted,missed,place,remindMarkup,sync,showState,inviteButtons,inviteText} from './remind.js?v=14'
+import {wanted,missed,place,remindMarkup,sync,showState,inviteButtons,inviteText} from './remind.js?v=15'
 import {workbook} from './xlsx.js?v=5'
 import {report} from './reports.js?v=6'
 import {navigation} from './nav.js'
@@ -77,19 +77,23 @@ async function commit(change,after){
   notice(after()||'Сохранено на сервере')
 }
 const put=(db,key,item)=>db[key]=[item,...db[key].filter(x=>x.id!==item.id)]
-// A book-only number never travels to MAX as a site order ID.
+// Keep the first number even when a reminder is added later. Only site IDs go to sync().
+const localNumber=o=>o.bookNo?'Б'+String(o.bookNo).padStart(3,'0'):''
+const orderNumber=o=>localNumber(o)||o.number||o.maxNo||o.bot?.id||''
+const maxNumber=o=>o.bot?.id||o.maxNo||''
+const maxLabel=o=>maxNumber(o)&&String(maxNumber(o))!==String(orderNumber(o))?'MAX №'+esc(maxNumber(o)):''
 function numberOrders(book){
   let last=book.lastBookNo||0
   for(const o of book.orders)last=Math.max(last,o.bookNo||0)
-  // Older versions put the latest edit first. Fill gaps consistently even before the next save.
   for(let i=book.orders.length-1;i>=0;i--){
     const o=book.orders[i]
+    // Preserve legacy site IDs before the baker edits the note, and IDs of expired reminders.
+    if(o.lead&&!o.number)o.number=o.note?.match(/^Заявка №(\d+)/)?.[1]||''
+    if(o.bot?.id)o.maxNo=o.bot.id
     if(!orderNumber(o))o.bookNo=++last
   }
   book.lastBookNo=last
 }
-const localNumber=o=>o.bookNo?'Б'+String(o.bookNo).padStart(3,'0'):''
-const orderNumber=o=>o.bot?.id||o.number||(o.lead&&o.note?.match(/^Заявка №(\d+)/)?.[1])||localNumber(o)
 const numberedTitle=o=>esc((orderNumber(o)?'№'+orderNumber(o)+' · ':'')+o.title)
 const person=id=>db.people.find(p=>p.id===id)
 const signup=(v,a)=>a.map(([key,label])=>`<option value="${esc(key)}" ${String(v)===String(key)?'selected':''}>${esc(label)}</option>`).join('')
@@ -136,7 +140,7 @@ const shift=(date,n)=>{
   return iso(d)
 }
 function orderRow(o,withYear=false){
-  return `<button class="order" data-order="${esc(o.id)}"><span>${dateLabel(o.date)}${withYear?' '+esc(o.date.slice(0,4)):''}<small>${esc(o.time)}</small></span><span>${numberedTitle(o)}<small>${esc(person(o.client)?.name)} · <em>${esc(o.status)}</em>${o.lead?' · Сайт':''}</small></span><span>${o.price===''?'Уточнить':rub(amt(o.price))}<small>${o.status==='Отменён'?'':o.price===''?'цену':totals(o).left?'Остаток '+rub(totals(o).left):'Оплачено'}</small></span></button>`
+  return `<button class="order" data-order="${esc(o.id)}"><span>${dateLabel(o.date)}${withYear?' '+esc(o.date.slice(0,4)):''}<small>${esc(o.time)}</small></span><span>${numberedTitle(o)}<small>${esc(person(o.client)?.name)} · <em>${esc(o.status)}</em>${o.lead?' · Сайт':''}${maxLabel(o)?' · '+maxLabel(o):''}</small>${o.syncFailed?'<small>Проверьте напоминание</small>':''}</span><span>${o.price===''?'Уточнить':rub(amt(o.price))}<small>${o.status==='Отменён'?'':o.price===''?'цену':totals(o).left?'Остаток '+rub(totals(o).left):'Оплачено'}</small></span></button>`
 }
 function agenda(){
   const shop=tab==='Покупки'
@@ -225,8 +229,8 @@ function agenda(){
     const filter=()=>{
       let count=0
       const value=$('#findOrder').value.toLowerCase().trim()
-      const number=value.match(/^[№#]?\s*([бb]?\s*\d+)$/)?.[1].replace(/\s/g,'').replace(/^[бb]/,'Б')
-      const byNumber=o=>number&&(String(orderNumber(o))===number||
+      const number=value.replace(/^max\s*/, '').match(/^[№#]?\s*([бb]?\s*\d+)$/)?.[1].replace(/\s/g,'').replace(/^[бb]/,'Б')
+      const byNumber=o=>number&&(String(orderNumber(o))===number||String(maxNumber(o))===number||
         (o.bookNo&&(localNumber(o)===number||localNumber(o).slice(1)===number)))
       const status=o=>!$('#state').value||$('#state').value===o.status
       const exact=number?db.orders.filter(byNumber):[]
@@ -264,16 +268,16 @@ function clientSheet(){
     })}
 }
 function excel(list,label,people){
-  const sheets=[{name:'Заказы',columns:[['№ заказа',13],['Дата выдачи',13,'date'],['Время',8],['Торт или десерт',32],['Заказчик',22],['Телефон',20],['Статус',14],['Вес, кг',9,'number'],['Цена, ₽',12,'money'],['Оплачено, ₽',13,'money'],['Остаток, ₽',12,'money'],['Себестоимость, ₽',17,'money'],['Прибыль, ₽',12,'money'],['Получение',13],['Адрес',30],['Начинка, пожелания',55]],
+  const sheets=[{name:'Заказы',columns:[['№ заказа',13],['Дата выдачи',13,'date'],['Время',8],['Торт или десерт',32],['Заказчик',22],['Телефон',20],['Статус',14],['Вес, кг',9,'number'],['Цена, ₽',12,'money'],['Оплачено, ₽',13,'money'],['Остаток, ₽',12,'money'],['Себестоимость, ₽',17,'money'],['Прибыль, ₽',12,'money'],['Получение',13],['Адрес',30],['Начинка, пожелания',55],['№ в MAX',14]],
     rows:[...list].sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)).map(o=>{
       const p=person(o.client),t=totals(o),{get,address}=place(o),off=o.status==='Отменён',blank=o.price===''
-      return [orderNumber(o),o.date,o.time,o.title,p?.name,p?.phone,o.status,amt(o.weight)||'',blank?'':amt(o.price),amt(o.paid),blank||off?'':t.left,t.total,blank||off?'':t.profit,get,get==='доставка'?address:'',o.note]
+      return [orderNumber(o),o.date,o.time,o.title,p?.name,p?.phone,o.status,amt(o.weight)||'',blank?'':amt(o.price),amt(o.paid),blank||off?'':t.left,t.total,blank||off?'':t.profit,get,get==='доставка'?address:'',o.note,maxNumber(o)]
     })}]
   if(people)sheets.push(clientSheet())
   download(workbook(sheets),'Заказы-'+label+'.xlsx');notice('Файл Excel скачан')
 }
 function invite(o){
-  extra.innerHTML=`<form><div class="heading"><h2>Ссылка для заказчика</h2>${btn('cancel','Закрыть','link')}</div><p>Заказ №${esc(orderNumber(o))} сохранён. Отправьте заказчику это сообщение. После открытия ссылки накануне ему придёт напоминание в MAX.</p><p class="tip" id="inviteText"></p><div id="inviteBox"></div></form>`
+  extra.innerHTML=`<form><div class="heading"><h2>Ссылка для заказчика</h2>${btn('cancel','Закрыть','link')}</div><p>Заказ №${esc(orderNumber(o))} сохранён.${maxLabel(o)?' В боте '+maxLabel(o)+'.':''} Отправьте заказчику это сообщение. После открытия ссылки накануне ему придёт напоминание в MAX.</p><p class="tip" id="inviteText"></p><div id="inviteBox"></div></form>`
   $('#inviteText').textContent=inviteText(o.bot.link)
   inviteButtons($('#inviteBox'),o.bot.link,person(o.client)?.phone,notice)
   extra.oninput=null;extra.oncancel=null;extra.dataset.dirty=''
@@ -317,7 +321,7 @@ function client(existing,callback){
   const history=db.orders.filter(o=>o.client===p.id)
   const form=modal(extra,existing?'Заказчик':'Новый заказчик',
     field('name','Имя',p.name,'required maxlength="100" pattern=".*\\S.*"')+field('phone','Телефон или мессенджер',p.phone,'maxlength="150"')+memo('note','Пожелания и заметки',p.note)+
-    (existing?'<section class="tip" id="mailInvite"></section>'+btn('repeatOrder','+ Заказ для этого клиента')+history.map((o,i)=>`<button type="button" class="entry" data-history="${i}">${numberedTitle(o)} · ${esc(o.date)} · ${rub(o.price)}</button>`).join(''):''),'Сохранить заказчика',existing&&!history.length?()=>removeItem(extra,'people',p.id):null)
+    (existing?'<section class="tip" id="mailInvite"></section>'+btn('repeatOrder','+ Заказ для этого клиента')+history.map((o,i)=>`<button type="button" class="entry" data-history="${i}">${numberedTitle(o)}${maxLabel(o)?' · '+maxLabel(o):''} · ${esc(o.date)} · ${rub(o.price)}</button>`).join(''):''),'Сохранить заказчика',existing&&!history.length?()=>removeItem(extra,'people',p.id):null)
   if(existing){
     contactMail($('#mailInvite'),p.id,notice)
     $('#repeatOrder').onclick=()=>{extra.close();order(null,p.id)}
@@ -484,6 +488,8 @@ function order(existing,customer){
   const spot=place(o)
   const d=o.design??{style:1,color:'auto',tiers:1,variant:null}
   const form=modal(sheet,existing?(o.lead?'Заявка с сайта':'Заказ')+(orderNumber(o)?' №'+esc(orderNumber(o)):''):'Новый заказ',`
+    ${maxLabel(o)?'<small>Номер в боте '+maxLabel(o)+'</small>':''}
+    ${o.syncFailed?'<p class="tip" role="alert">Бот не подтвердил изменения. Проверьте дату и напоминание, затем сохраните заказ ещё раз.</p>':''}
     <div id="tabs">${['Детали','Расчёт','Дизайн'].map((l,i)=>btn('tab'+i,l)).join('')}</div>
     <section class="pane">
       ${o.lead&&o.status==='Новый'?'<p class="tip">Проверьте вес и цену. После согласования выберите статус «Подтверждён», чтобы добавить заказ в план.</p>':''}
@@ -622,11 +628,11 @@ function order(existing,customer){
     const linked=o.bot?.link
     commit(async next=>{
       await studio.store();await shots.store();failed=false
-      try{o.bot=await sync(o,person(o.client))}catch{failed=true}
+      try{o.bot=await sync(o,person(o.client));delete o.syncFailed}catch{failed=true;o.syncFailed=true}
       put(next,'orders',structuredClone(o))
     },()=>{
       sheet.close();tab='Заказы';month=o.date.slice(0,7);day=o.date;home()
-      if(failed)return 'Заказ сохранён, но напоминание не включилось. Откройте заказ и сохраните ещё раз.'
+      if(failed)return 'Заказ сохранён, но бот не подтвердил изменения. Откройте заказ и сохраните ещё раз.'
       if(!o.bot&&missed(o)&&o.date>=iso(new Date()))return 'Заказ сохранён. До выдачи меньше суток, напоминание уже не придёт. Напишите заказчику сами.'
       if(o.bot&&!linked&&!o.bot.opened)invite(o)
     })
