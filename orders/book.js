@@ -2,7 +2,7 @@ import {openMail,contactMail} from './mail.js?v=14'
 import {save,unlock,readImage,snapshot,restore,bundle,refresh,imported,readRecipe} from './vault.js?v=6'
 import {attachStudio,studioMarkup,compress} from './studio.js?v=8'
 import {attachPhotos,photosMarkup} from './photos.js?v=8'
-import {wanted,missed,place,remindMarkup,sync,showState,inviteButtons,inviteText} from './remind.js?v=16'
+import {wanted,missed,place,remindMarkup,sync,bindReminder,inviteButtons,inviteText} from './remind.js?v=17'
 import {workbook} from './xlsx.js?v=5'
 import {report} from './reports.js?v=6'
 import {navigation} from './nav.js'
@@ -276,11 +276,12 @@ function excel(list,label,people){
   if(people)sheets.push(clientSheet())
   download(workbook(sheets),'Заказы-'+label+'.xlsx');notice('Файл Excel скачан')
 }
-function invite(o,link=o.bot.link){
+function invite(o,bot=o.bot){
   const p=person(o.client)
   extra.innerHTML=`<form><div class="heading"><h2>Ссылка для заказчика</h2>${btn('cancel','Закрыть','link')}</div><p>Заказ №${esc(orderNumber(o))}${maxLabel(o)?' · '+maxLabel(o):''} · ${esc(p?.name)}</p><p>Отправьте это сообщение только заказчику. Попросите его перейти по ссылке и запустить бота в MAX.</p><p class="tip" id="inviteText"></p><div id="inviteBox"></div></form>`
-  $('#inviteText').textContent=inviteText(link)
-  inviteButtons($('#inviteBox'),link,p?.phone,notice)
+  const text=inviteText(bot.link,!bot.reminded&&!missed(o))
+  $('#inviteText').textContent=text
+  inviteButtons($('#inviteBox'),text,p?.phone,notice)
   extra.oninput=null;extra.oncancel=null;extra.dataset.dirty=''
   $('form',extra).onsubmit=e=>e.preventDefault()
   $('#cancel',extra).onclick=()=>extra.close()
@@ -529,7 +530,9 @@ function order(existing,customer){
   const shots=attachPhotos(sheet,extra,o,notice,download)
   const input=k=>form.querySelector(`[name="${k}"]`)
   const state=$('#remindState')
-  showState(state,existing||o,person(o.client)?.phone,notice,t=>{input('time').value=t;o.time=t;sheet.dataset.dirty='1'},link=>invite(existing,link))
+  const updateReminder=bindReminder(state,existing,t=>{
+    input('time').value=t;o.time=t;sheet.dataset.dirty='1';update()
+  },bot=>invite(existing,bot),()=>saveOrder(true))
   const clients=id=>input('client').innerHTML='<option value="">Выберите заказчика</option>'+signup(id,db.people.map(p=>[p.id,p.name+' '+p.phone]))
   clients(o.client)
   $('#person').onclick=()=>client(null,id=>{clients(id);update();sheet.dataset.dirty='1'})
@@ -548,7 +551,7 @@ function order(existing,customer){
   const update=()=>{
     for(const k of keys)o[k]=input(k).value
     o.remind=input('remind').checked;input('address').closest('label').hidden=o.get!=='доставка'
-    if(existing)state.hidden=o.client!==existing.client||o.date!==existing.date||o.status!==existing.status||o.remind!==wanted(existing)
+    updateReminder(o)
     const t=totals(o)
     $('#materials').textContent='Продукты · '+rub(t.materials)
     $('#totals').innerHTML=[['Себестоимость',t.total],['Прибыль',t.profit],['К оплате',t.left]].map(([l,v])=>`<div>${l}<b>${rub(v)}</b></div>`).join('')
@@ -617,8 +620,9 @@ function order(existing,customer){
     update()
   }
   form.noValidate=true
-  form.onsubmit=e=>{
-    e.preventDefault();update()
+  form.onsubmit=e=>{e.preventDefault();saveOrder(false)}
+  function saveOrder(withLink){
+    update()
     input('weight').required=input('status').value!=='Новый'&&input('status').value!=='Отменён'
     input('price').required=input('weight').required
     input('address').required=o.remind&&o.get==='доставка'&&input('weight').required
@@ -631,13 +635,14 @@ function order(existing,customer){
     const linked=o.bot?.link
     commit(async next=>{
       await studio.store();await shots.store();failed=false
-      try{o.bot=await sync(o,person(o.client));delete o.syncFailed}catch{failed=true;o.syncFailed=true}
+      try{o.bot=await sync(o,person(o.client),false,withLink);delete o.syncFailed}catch{failed=true;o.syncFailed=true}
       put(next,'orders',structuredClone(o))
     },()=>{
       sheet.close();tab='Заказы';month=o.date.slice(0,7);day=o.date;home()
       if(failed)return 'Заказ сохранён, но бот не подтвердил изменения. Откройте заказ и сохраните ещё раз.'
       if(!o.bot&&missed(o)&&o.date>=iso(new Date()))return 'Заказ сохранён. До выдачи меньше суток, напоминание уже не придёт. Напишите заказчику сами.'
-      if(o.bot&&!linked&&!o.bot.opened)invite(o)
+      if(withLink&&!o.bot?.link)return 'Заказ сохранён, но получить ссылку не удалось. Попробуйте ещё раз.'
+      if(withLink||o.bot&&!linked&&!o.bot.opened)invite(o)
     })
   }
 }
