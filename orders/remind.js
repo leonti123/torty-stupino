@@ -12,7 +12,7 @@ export function place(o){
   return {get:o.get??(m?'доставка':'самовывоз'),address:o.address??(m?m[1].slice(0,240):'')}
 }
 export const remindMarkup=on=>`<section class="tip" id="reminder"><label class="check"><input type="checkbox" name="remind" ${on?'checked':''}> Напомнить заказчику за сутки</label>
-  <small>Накануне бот MAX попросит подтвердить заказ или написать другое время. Заказчику нужно один раз открыть ссылку из заказа. Если ссылку не открыли, бот пришлёт вам готовое SMS. Для напоминания боту передаются имя, телефон, торт, дата и адрес.</small>
+  <small>Накануне бот MAX попросит подтвердить заказ или написать другое время. При первом подключении отправьте заказчику ссылку после сохранения заказа. Если отправить напоминание в MAX не получится, бот пришлёт вам текст для SMS. Боту передаются имя, телефон, торт, дата и адрес.</small>
   <div id="remindState" role="status"></div></section>`
 // Send only what the reminder needs. Orders never switched on are not sent at all.
 export async function sync(o,p,gone){
@@ -34,7 +34,7 @@ export function inviteButtons(node,link,phone,notice){
     catch{prompt('Скопируйте сообщение',text)}
   }
 }
-export async function showState(node,o,phone,notice,setTime){
+export async function showState(node,o,phone,notice,setTime,reinvite){
   if(!o.bot){
     if(missed(o))node.textContent='Срок напоминания прошёл. Уточните время у заказчика сами.'
     return
@@ -56,6 +56,13 @@ export async function showState(node,o,phone,notice,setTime){
   }
   if(o.syncFailed||!wanted(o)||!active.includes(o.status)||s.status==='отменён'||s.reminded)return
   if(late(o))line('Напоминание уже не придёт, до выдачи меньше суток. Уточните время у заказчика сами.')
-  else if(s.opened)line('✓ Заказчик открыл бота, напоминание придёт в MAX.')
+  else if(!s.link||s.link.endsWith('_'))line('Не удалось получить ссылку на заказ.')
+  else if(s.opened){
+    line('Заказчик уже подключал MAX. Если он удалил бота, отправьте ссылку повторно.')
+    const b=document.createElement('button')
+    b.type='button';b.className='primary';b.textContent='Отправить ссылку ещё раз'
+    b.onclick=()=>reinvite(s.link)
+    node.append(b)
+  }
   else{line('Заказчик ещё не открыл ссылку.');inviteButtons(node,s.link,phone,notice)}
 }

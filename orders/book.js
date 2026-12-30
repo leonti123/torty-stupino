@@ -2,7 +2,7 @@ import {openMail,contactMail} from './mail.js?v=14'
 import {save,unlock,readImage,snapshot,restore,bundle,refresh,imported,readRecipe} from './vault.js?v=6'
 import {attachStudio,studioMarkup,compress} from './studio.js?v=8'
 import {attachPhotos,photosMarkup} from './photos.js?v=8'
-import {wanted,missed,place,remindMarkup,sync,showState,inviteButtons,inviteText} from './remind.js?v=15'
+import {wanted,missed,place,remindMarkup,sync,showState,inviteButtons,inviteText} from './remind.js?v=16'
 import {workbook} from './xlsx.js?v=5'
 import {report} from './reports.js?v=6'
 import {navigation} from './nav.js'
@@ -276,10 +276,11 @@ function excel(list,label,people){
   if(people)sheets.push(clientSheet())
   download(workbook(sheets),'Заказы-'+label+'.xlsx');notice('Файл Excel скачан')
 }
-function invite(o){
-  extra.innerHTML=`<form><div class="heading"><h2>Ссылка для заказчика</h2>${btn('cancel','Закрыть','link')}</div><p>Заказ №${esc(orderNumber(o))} сохранён.${maxLabel(o)?' В боте '+maxLabel(o)+'.':''} Отправьте заказчику это сообщение. После открытия ссылки накануне ему придёт напоминание в MAX.</p><p class="tip" id="inviteText"></p><div id="inviteBox"></div></form>`
-  $('#inviteText').textContent=inviteText(o.bot.link)
-  inviteButtons($('#inviteBox'),o.bot.link,person(o.client)?.phone,notice)
+function invite(o,link=o.bot.link){
+  const p=person(o.client)
+  extra.innerHTML=`<form><div class="heading"><h2>Ссылка для заказчика</h2>${btn('cancel','Закрыть','link')}</div><p>Заказ №${esc(orderNumber(o))}${maxLabel(o)?' · '+maxLabel(o):''} · ${esc(p?.name)}</p><p>Отправьте это сообщение только заказчику. Попросите его перейти по ссылке и запустить бота в MAX.</p><p class="tip" id="inviteText"></p><div id="inviteBox"></div></form>`
+  $('#inviteText').textContent=inviteText(link)
+  inviteButtons($('#inviteBox'),link,p?.phone,notice)
   extra.oninput=null;extra.oncancel=null;extra.dataset.dirty=''
   $('form',extra).onsubmit=e=>e.preventDefault()
   $('#cancel',extra).onclick=()=>extra.close()
@@ -527,10 +528,11 @@ function order(existing,customer){
   const studio=attachStudio(sheet,o,d,notice,download,suggest)
   const shots=attachPhotos(sheet,extra,o,notice,download)
   const input=k=>form.querySelector(`[name="${k}"]`)
-  showState($('#remindState'),o,person(o.client)?.phone,notice,t=>{input('time').value=t;o.time=t;sheet.dataset.dirty='1'})
+  const state=$('#remindState')
+  showState(state,existing||o,person(o.client)?.phone,notice,t=>{input('time').value=t;o.time=t;sheet.dataset.dirty='1'},link=>invite(existing,link))
   const clients=id=>input('client').innerHTML='<option value="">Выберите заказчика</option>'+signup(id,db.people.map(p=>[p.id,p.name+' '+p.phone]))
   clients(o.client)
-  $('#person').onclick=()=>client(null,id=>{clients(id);sheet.dataset.dirty='1'})
+  $('#person').onclick=()=>client(null,id=>{clients(id);update();sheet.dataset.dirty='1'})
   function show(i){
     all('.pane').forEach((s,j)=>{s.hidden=i!==j;$('#tab'+j).classList.toggle('active',i===j)})
     sheet.scrollTop=0
@@ -546,6 +548,7 @@ function order(existing,customer){
   const update=()=>{
     for(const k of keys)o[k]=input(k).value
     o.remind=input('remind').checked;input('address').closest('label').hidden=o.get!=='доставка'
+    if(existing)state.hidden=o.client!==existing.client||o.date!==existing.date||o.status!==existing.status||o.remind!==wanted(existing)
     const t=totals(o)
     $('#materials').textContent='Продукты · '+rub(t.materials)
     $('#totals').innerHTML=[['Себестоимость',t.total],['Прибыль',t.profit],['К оплате',t.left]].map(([l,v])=>`<div>${l}<b>${rub(v)}</b></div>`).join('')
